@@ -316,3 +316,14 @@ func TestHeartbeatJSON(t *testing.T) {
 		assert.Contains(t, string(out), `"reader":"reader1"`)
 	}
 }
+
+func TestHeartbeatStopping(t *testing.T) {
+	v := validator.New()
+	for _, reason := range []string{"", "shutdown", "restart", "update", "quit", "something-newer"} {
+		assert.NoError(t, (&Heartbeat{Stopping: reason}).Validate(v), reason)
+	}
+	assert.Error(t, (&Heartbeat{Stopping: strings.Repeat("x", 21)}).Validate(v))
+	out, err := json.Marshal(Heartbeat{})
+	assert.NoError(t, err)
+	assert.NotContains(t, string(out), "stopping")
+}

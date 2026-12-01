@@ -280,6 +280,7 @@ func (m *MySQL) createTables() error {
 				"heartbeat_reading BOOL NOT NULL DEFAULT FALSE, " +
 				"heartbeat_chip_type VARCHAR(20) NOT NULL DEFAULT '', " +
 				"heartbeat_temperature DOUBLE DEFAULT NULL, " +
+				"heartbeat_stopping VARCHAR(20) NOT NULL DEFAULT '', " +
 				"heartbeat_received BIGINT NOT NULL DEFAULT 0, " +
 				"FOREIGN KEY (key_value) REFERENCES api_key(key_value), " +
 				"PRIMARY KEY (key_value)" +
@@ -406,6 +407,18 @@ func (m *MySQL) updateTables(oldVersion, newVersion int) error {
 		_, err := tx.ExecContext(
 			ctx,
 			"ALTER TABLE heartbeat ADD COLUMN heartbeat_temperature DOUBLE DEFAULT NULL;",
+		)
+		if err != nil {
+			tx.Rollback()
+			return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+		}
+	}
+	// Update from version 5 to 6
+	if oldVersion < 6 && newVersion >= 6 {
+		log.Debug("Updating to database version 6.")
+		_, err := tx.ExecContext(
+			ctx,
+			"ALTER TABLE heartbeat ADD COLUMN heartbeat_stopping VARCHAR(20) NOT NULL DEFAULT '';",
 		)
 		if err != nil {
 			tx.Rollback()

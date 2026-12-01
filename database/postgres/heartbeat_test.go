@@ -177,3 +177,36 @@ func TestHeartbeatTemperature(t *testing.T) {
 		t.Errorf("Expected the temperature to be cleared, found %v", *beats[0].Heartbeat.Temperature)
 	}
 }
+
+func TestHeartbeatStopping(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("Error setting up test. %v", err)
+	}
+	defer finalize(t)
+	setupNotificationTests()
+	account, _ := db.AddAccount(accounts[0])
+	for _, k := range []types.Key{
+		{AccountIdentifier: account.Identifier, Value: "temp-key-1", Type: "write", Name: "hot"},
+		{AccountIdentifier: account.Identifier, Value: "temp-key-2", Type: "write", Name: "unknown"},
+	} {
+		if _, err := db.AddKey(k); err != nil {
+			t.Fatalf("Error adding key: %v", err)
+		}
+	}
+	if err := db.SaveHeartbeat("temp-key-1", types.Heartbeat{Device: "Portal", Stopping: "shutdown"}); err != nil {
+		t.Fatalf("Error saving heartbeat: %v", err)
+	}
+	beats, err := db.GetHeartbeats(account.Identifier, "hot")
+	if err != nil || len(beats) != 1 || beats[0].Heartbeat.Stopping != "shutdown" {
+		t.Fatalf("Expected a shutdown, found %+v (%v)", beats, err)
+	}
+	// the next normal heartbeat clears it
+	if err := db.SaveHeartbeat("temp-key-1", types.Heartbeat{Device: "Portal"}); err != nil {
+		t.Fatalf("Error saving heartbeat: %v", err)
+	}
+	beats, err = db.GetHeartbeats(account.Identifier, "hot")
+	if err != nil || len(beats) != 1 || beats[0].Heartbeat.Stopping != "" {
+		t.Fatalf("Expected no stop reason, found %+v (%v)", beats, err)
+	}
+}

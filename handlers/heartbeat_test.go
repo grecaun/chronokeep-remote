@@ -95,6 +95,18 @@ func TestSaveHeartbeat(t *testing.T) {
 	t.Log("Testing a temperature out of range.")
 	tooHot := strings.Replace(portal, `"temperature":61.3`, `"temperature":1000`, 1)
 	assert.Equal(t, http.StatusBadRequest, send(tooHot, "Bearer "+variables.knownValues["write"]).Code)
+	t.Log("Testing a last heartbeat with the reason for stopping.")
+	last := strings.Replace(portal, `"temperature":61.3`, `"temperature":61.3,"stopping":"shutdown"`, 1)
+	assert.Equal(t, http.StatusOK, send(last, "Bearer "+variables.knownValues["write"]).Code)
+	if beats, err := database.GetHeartbeats(variables.accounts[0].Identifier, ""); assert.NoError(t, err) && assert.Len(t, beats, 1) {
+		assert.Equal(t, "shutdown", beats[0].Heartbeat.Stopping)
+	}
+	assert.Equal(t, http.StatusBadRequest, send(strings.Replace(last, "shutdown", "a reason longer than twenty", 1), "Bearer "+variables.knownValues["write"]).Code)
+	t.Log("Testing that the next normal heartbeat clears the reason.")
+	assert.Equal(t, http.StatusOK, send(portal, "Bearer "+variables.knownValues["write"]).Code)
+	if beats, err := database.GetHeartbeats(variables.accounts[0].Identifier, ""); assert.NoError(t, err) && assert.Len(t, beats, 1) {
+		assert.Empty(t, beats[0].Heartbeat.Stopping)
+	}
 	t.Log("Testing relay-style heartbeat (no battery fields) replaces the previous one.")
 	relay := `{"dev":"Relay","location":"Relay","now":1762300060000,"uptime":60,"hash":"Chronokeep Relay v0.1.0","upload_errors":0,"readers_connected":0,"readers_total":1,"reading":false,"chip_type":""}`
 	assert.Equal(t, http.StatusOK, send(relay, "Bearer "+variables.knownValues["write"]).Code)

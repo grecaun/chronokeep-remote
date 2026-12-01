@@ -302,6 +302,19 @@ func TestUpgrade(t *testing.T) {
 	if version != 5 {
 		t.Fatalf("Version set to %v expected 5.", version)
 	}
+	// Verify version 6
+	err = db.updateTables(version, 6)
+	if err != nil {
+		t.Fatalf("error updating database from %d to %d: %v", version, 6, err)
+	}
+	version = db.checkVersion()
+	if version != 6 {
+		t.Fatalf("Version set to %v expected 6.", version)
+	}
+	var stopping int
+	if err = db.db.QueryRow("SELECT COUNT(heartbeat_stopping) FROM heartbeat;").Scan(&stopping); err != nil {
+		t.Fatalf("heartbeat_stopping wasn't added: %v", err)
+	}
 	// Check for error on drop tables as well. Because we can.
 	err = db.dropTables()
 	if err != nil {

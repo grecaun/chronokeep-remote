@@ -41,6 +41,9 @@ type Heartbeat struct {
 	ChipType         string `json:"chip_type" validate:"max=20"`
 	// Temperature is the device's CPU temperature in degrees Celsius, or nil when it couldn't be read.
 	Temperature *float64 `json:"temperature,omitempty" validate:"omitempty,min=-100,max=200"`
+	// Stopping is why the device is about to stop sending heartbeats ("shutdown", "restart", "update" or
+	// "quit"), sent only with its last one. Other values are kept as they are, so newer devices aren't refused.
+	Stopping string `json:"stopping,omitempty" validate:"max=20"`
 }
 
 // Validate Ensures valid data in the structure.
