@@ -77,6 +77,13 @@ after the daily restart so it reads the new log file.
 
 ## Security
 
+### Logins
+
+Each IP address can make 10 requests to `/account/login` and `/account/refresh` at once, then one
+every 6 seconds; anything more gets a 429. The IP comes from the connection, not
+`X-Forwarded-For`, so it can't be faked. A login for an email with no account takes as long as a
+wrong password, so the timing doesn't show which emails have accounts.
+
 ### Probe bans
 
 Scanners regularly ask for files this API never serves, looking for something to exploit:

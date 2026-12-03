@@ -324,6 +324,8 @@ func (h Handler) Login(c *echo.Context) error {
 		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
 	}
 	if account == nil {
+		// Take as long as a wrong password would, so the timing doesn't show the email has no account.
+		spendPasswordCheck(request.Password)
 		return getAPIError(c, http.StatusUnauthorized, "Invalid Credentials", errors.New("user not found"))
 	}
 	log.Info("User found.")
@@ -331,7 +333,7 @@ func (h Handler) Login(c *echo.Context) error {
 	// If done after a bad actor could potentially figure out if they had a correct password by trying
 	// even after it was locked until they received the locked message.
 	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", fmt.Errorf("account locked: %+v", account))
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", fmt.Errorf("account locked: %v", account.Email))
 	}
 	log.Info("Verifying password.")
 	err = auth.VerifyPassword(account.Password, request.Password)

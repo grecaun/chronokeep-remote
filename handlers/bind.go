@@ -36,8 +36,9 @@ func (h Handler) Bind(group *echo.Group) {
 	// Reader handler(s)
 	group.GET("/readers", h.GetReaders)
 	// Account Login
-	group.POST("/account/login", h.Login)
-	group.POST("/account/refresh", h.Refresh)
+	limiter := loginRateLimiter()
+	group.POST("/account/login", h.Login, limiter)
+	group.POST("/account/refresh", h.Refresh, limiter)
 	// Notification handlers
 	group.POST("/notifications/save", h.SaveNotification)
 	group.GET("/notifications/get", h.GetNotifications)
