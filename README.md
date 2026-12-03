@@ -18,6 +18,20 @@ Account management uses the token from `POST /account/login` instead.
 | Accounts and keys | `/account/...`, `/key/...` |
 | Health | `/health` |
 
+### Heartbeats and notifications
+
+Each reader's latest heartbeat is kept. As well as the time and reader, a heartbeat can carry:
+
+- `temperature`: the device's temperature in °C (-100 to 200). A heartbeat without one clears the stored value.
+- `stopping`: why the device is stopping (`shutdown`, `restart`, `update` or `quit`, up to 20 characters), sent
+  with its last heartbeat. The next normal heartbeat clears it.
+
+`GET /heartbeats` leaves either field out when there isn't one.
+
+Notifications can be `SHUTTING_DOWN`, `RESTARTING`, `HIGH_TEMP`, `MAX_TEMP`, `BATTERY_LOW` or
+`BATTERY_CRITICAL`. Any other type is rejected, including the old `UPS_` types. Notifications already saved
+with those types are kept.
+
 ## Configuration
 
 Settings come from environment variables.
