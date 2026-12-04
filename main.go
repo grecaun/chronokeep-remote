@@ -113,9 +113,9 @@ func main() {
 	if config.Development {
 		e.Use(middleware.BodyDumpWithConfig(middleware.BodyDumpConfig{
 			Handler: func(c *echo.Context, req []byte, res []byte, err error) {
-				log.Info("Request Log: ", string(req))
-				log.Info("Request Header: ", c.Request().Header)
-				log.Info("Response Log: ", string(res))
+				log.Info("Request Log: ", util.RedactBody(req))
+				log.Info("Request Header: ", util.RedactHeader(c.Request().Header))
+				log.Info("Response Log: ", util.RedactBody(res))
 				log.Info("Response Error: ", err)
 			},
 			Skipper: healthEndpointSkipper,

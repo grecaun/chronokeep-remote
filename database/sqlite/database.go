@@ -202,6 +202,8 @@ func (s *SQLite) createTables() error {
 				"account_locked BOOL DEFAULT FALSE, " +
 				"account_token VARCHAR(1000) NOT NULL DEFAULT '', " +
 				"account_refresh_token VARCHAR(1000) NOT NULL DEFAULT '', " +
+				"account_locked_until INTEGER NOT NULL DEFAULT 0, " +
+				"account_lockouts INT NOT NULL DEFAULT 0, " +
 				"account_created_at DATETIME DEFAULT CURRENT_TIMESTAMP, " +
 				"account_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP," +
 				"account_deleted BOOL DEFAULT FALSE, " +
@@ -453,6 +455,22 @@ func (s *SQLite) updateTables(oldVersion, newVersion int) error {
 		if err != nil {
 			tx.Rollback()
 			return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+		}
+	}
+	if oldVersion < 7 && newVersion >= 7 {
+		log.Debug("Updating to database version 7.")
+		for _, query := range []string{
+			"ALTER TABLE account ADD COLUMN account_locked_until INTEGER NOT NULL DEFAULT 0;",
+			"ALTER TABLE account ADD COLUMN account_lockouts INT NOT NULL DEFAULT 0;",
+		} {
+			_, err := tx.ExecContext(
+				ctx,
+				query,
+			)
+			if err != nil {
+				tx.Rollback()
+				return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+			}
 		}
 	}
 	_, err = tx.ExecContext(

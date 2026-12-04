@@ -20,6 +20,7 @@ package types
 
 import (
 	"errors"
+	"time"
 
 	"github.com/go-playground/validator/v10"
 	"golang.org/x/crypto/bcrypt"
@@ -37,6 +38,19 @@ type Account struct {
 	WrongPassAttempts int    `json:"-"`
 	Token             string `json:"-"`
 	RefreshToken      string `json:"-"`
+	// LockedUntil is when a lock from too many wrong passwords ends, in Unix seconds.
+	LockedUntil int64 `json:"-"`
+	// Lockouts is how many times in a row the account has been locked without a successful login.
+	Lockouts int `json:"-"`
+}
+
+// CheckLock unlocks the account if its lock has run out. The stored lock stays until the next login
+// updates it, so this is called whenever an account is read.
+func (a *Account) CheckLock(now time.Time) {
+	if a.Locked && a.LockedUntil <= now.Unix() {
+		a.Locked = false
+		a.WrongPassAttempts = 0
+	}
 }
 
 // Equals is used to check if the fields of an Account other than the identifier are identical.

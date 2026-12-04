@@ -213,6 +213,8 @@ func (p *Postgres) createTables() error {
 				"account_locked BOOL DEFAULT FALSE, " +
 				"account_token VARCHAR(1000) NOT NULL DEFAULT '', " +
 				"account_refresh_token VARCHAR(1000) NOT NULL DEFAULT '', " +
+				"account_locked_until BIGINT NOT NULL DEFAULT 0, " +
+				"account_lockouts INT NOT NULL DEFAULT 0, " +
 				"account_created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, " +
 				"account_updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP," +
 				"account_deleted BOOL DEFAULT FALSE, " +
@@ -454,6 +456,22 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 		if err != nil {
 			tx.Rollback(ctx)
 			return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+		}
+	}
+	if oldVersion < 7 && newVersion >= 7 {
+		log.Debug("Updating to database version 7.")
+		for _, query := range []string{
+			"ALTER TABLE account ADD COLUMN account_locked_until BIGINT NOT NULL DEFAULT 0;",
+			"ALTER TABLE account ADD COLUMN account_lockouts INT NOT NULL DEFAULT 0;",
+		} {
+			_, err := tx.Exec(
+				ctx,
+				query,
+			)
+			if err != nil {
+				tx.Rollback(ctx)
+				return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+			}
 		}
 	}
 	_, err = tx.Exec(

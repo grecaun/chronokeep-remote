@@ -317,33 +317,16 @@ func (h Handler) Login(c *echo.Context) error {
 	if err := c.Bind(&request); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
-	log.Info("Bind success, getting account.")
-	// Get User
-	account, err := database.GetAccount(request.Email)
-	if err != nil {
-		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
-	}
-	if account == nil {
-		// Take as long as a wrong password would, so the timing doesn't show the email has no account.
-		spendPasswordCheck(request.Password)
-		return getAPIError(c, http.StatusUnauthorized, "Invalid Credentials", errors.New("user not found"))
-	}
-	log.Info("User found.")
-	// Check if account locked. Do this before verifying password.
-	// If done after a bad actor could potentially figure out if they had a correct password by trying
-	// even after it was locked until they received the locked message.
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", fmt.Errorf("account locked: %v", account.Email))
-	}
-	log.Info("Verifying password.")
-	err = auth.VerifyPassword(account.Password, request.Password)
-	if err != nil {
-		database.InvalidPassword(*account)
+	started := time.Now()
+	account, status, err := checkLogin(request)
+	if status != http.StatusOK {
+		// Every failed login takes the same time and gets the same answer, whatever the reason, so
+		// neither shows whether the email has an account or the account is locked.
+		time.Sleep(time.Until(started.Add(loginFailureTime)))
+		if status == http.StatusInternalServerError {
+			return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
+		}
 		return getAPIError(c, http.StatusUnauthorized, "Invalid Credentials", err)
-	}
-	err = database.ValidPassword(*account)
-	if err != nil {
-		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
 	}
 	log.Info("Generating tokens.")
 	token, refresh, err := createTokens(account.Email)

@@ -41,6 +41,8 @@ func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
 		DBDriver:   "sqlite3",
 	}
 	database.Setup(config)
+	// Failed logins would otherwise take two seconds each.
+	loginFailureTime = 0
 	t.Log("Setting up config variables to export.")
 	output := SetupVariables{
 		testPassword1: "amazingpassword",
