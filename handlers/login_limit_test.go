@@ -30,6 +30,7 @@ import (
 
 func TestLoginRateLimiter(t *testing.T) {
 	e := echo.New()
+	e.IPExtractor = ClientIP()
 	e.POST("/account/login", func(c *echo.Context) error {
 		return c.NoContent(http.StatusOK)
 	}, loginRateLimiter())
@@ -55,6 +56,21 @@ func TestLoginRateLimiter(t *testing.T) {
 	assert.Equal(t, http.StatusTooManyRequests, response.Code)
 	t.Log("Testing another address isn't affected.")
 	assert.Equal(t, http.StatusOK, send("203.0.113.6"))
+	t.Log("Testing clients behind nginx are counted apart.")
+	viaNginx := func(ip string) int {
+		request := httptest.NewRequest(http.MethodPost, "/account/login", nil)
+		request.RemoteAddr = "127.0.0.1:40000"
+		request.Header.Set(echo.HeaderXForwardedFor, ip)
+		response := httptest.NewRecorder()
+		e.ServeHTTP(response, request)
+		return response.Code
+	}
+	assert.Equal(t, http.StatusTooManyRequests, viaNginx("203.0.113.5"), "same client as before")
+	for i := 0; i < loginBurst; i++ {
+		assert.Equal(t, http.StatusOK, viaNginx("198.51.100.20"), "request %d", i+1)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, viaNginx("198.51.100.20"))
+	assert.Equal(t, http.StatusOK, viaNginx("198.51.100.21"), "another client isn't affected")
 }
 
 func TestSpendPasswordCheckTakesAsLongAsARealCheck(t *testing.T) {

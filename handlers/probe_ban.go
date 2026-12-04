@@ -71,7 +71,7 @@ func IsProbePath(path string) bool {
 }
 
 // ProbeBanner bans IPs that ask for probe paths. Bans are kept in memory, so they only last
-// until the server restarts. Loopback and private addresses are never banned, so a proxy
+// until the server restarts. Loopback and private addresses are never banned, so the proxy
 // or someone on the same network can't be locked out, and neither is anything in the allowlist.
 type ProbeBanner struct {
 	mu        sync.Mutex

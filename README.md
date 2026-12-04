@@ -84,8 +84,8 @@ after the daily restart so it reads the new log file.
 ### Logins
 
 Each IP address can make 10 requests to `/account/login` and `/account/refresh` at once, then one
-every 6 seconds; anything more gets a 429. The IP comes from the connection, not
-`X-Forwarded-For`, so it can't be faked.
+every 6 seconds; anything more gets a 429. The IP is found the same way as for probe bans
+(see below), so clients behind nginx are counted apart and nobody can fake theirs.
 
 Five wrong passwords in a row lock an account, admin accounts included, for 15 minutes. Each lock
 after that, without a successful login in between, is twice as long as the last (30 minutes, an
@@ -114,8 +114,9 @@ such request from an IP gets a 404 and bans that IP for 24 hours; while banned, 
 for everything. Bans are checked before routing and request logging, and kept in memory, so a
 restart clears them.
 
-- The IP comes from the connection itself, not `X-Forwarded-For`, so it can't be faked to get
-  another address banned.
+- The IP is the connection's, except that a connection from the loopback address (nginx) uses
+  the `X-Forwarded-For` nginx sets. Anyone else's `X-Forwarded-For` is ignored, so it can't be
+  faked to get another address banned.
 - Loopback, private and link-local addresses are never banned, and neither is anything in
   `BAN_ALLOWLIST`. Add race venues and timing networks there: one infected device on a venue's
   shared Wi-Fi could otherwise get the venue's address banned, readers included.

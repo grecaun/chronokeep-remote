@@ -45,6 +45,8 @@ func main() {
 		log.Fatal("Failed to get configuration. ", err)
 	}
 	e := echo.New()
+	// Behind nginx every connection is from the loopback address, so find the real client's.
+	e.IPExtractor = handlers.ClientIP()
 
 	// Ban IPs that go looking for exploits (.env, .php, .git and so on). This runs before
 	// routing and logging, so banned IPs are turned away without filling the logs.
