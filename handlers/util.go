@@ -19,14 +19,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package handlers
 
 import (
+	"chronokeep/remote/auth"
 	"chronokeep/remote/types"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v5"
 	log "github.com/sirupsen/logrus"
 )
@@ -67,62 +66,95 @@ func retrieveKey(r *http.Request) (*string, error) {
 	return &strArr[1], nil
 }
 
+// verifyToken asks the accounts API whose access token a request has, and returns the account
+// remote keeps for it, with its type on remote.
 func verifyToken(r *http.Request) (*types.Account, error) {
-	bearToken := r.Header.Get("Authorization")
-	strArr := strings.Split(bearToken, " ")
-	if len(strArr) != 2 {
-		return nil, errors.New("unknown authorization header")
-	}
-	token, err := jwt.Parse(strArr[1], func(token *jwt.Token) (interface{}, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-		}
-		return []byte(config.SecretKey), nil
-	})
+	token, err := retrieveKey(r)
 	if err != nil {
 		return nil, err
 	}
-	claims, ok := token.Claims.(jwt.MapClaims)
-	if !ok || !token.Valid {
-		return nil, errors.New("claims not set or token is not valid")
+	authAccount, accessType, err := accountsAPI.Verify(*token)
+	if err != nil {
+		return nil, err
 	}
-	email, ok := claims["email"].(string)
-	if !ok {
-		return nil, errors.New("email not found in token claims")
-	}
-	account, err := database.GetAccount(email)
+	return localAccount(*authAccount, accessType)
+}
+
+// localAccount returns the account remote keeps for an account in the accounts API, making it
+// the first time it's seen. An account that was here before logging in moved to the accounts API
+// is found by its email and tied to its accounts API id. Its name, email and type are kept the same
+// as the accounts API's.
+func localAccount(authAccount auth.Account, accessType string) (*types.Account, error) {
+	account, err := database.GetAccountByAuthID(authAccount.Identifier)
 	if err != nil {
 		return nil, err
 	}
 	if account == nil {
-		return nil, errors.New("account not found")
+		account, err = database.GetAccount(authAccount.Email)
+		if err != nil {
+			return nil, err
+		}
+		if account != nil && account.AuthIdentifier != 0 {
+			return nil, fmt.Errorf("email %v belongs to another accounts api account", authAccount.Email)
+		}
 	}
-	if account.Token != strArr[1] || account.Token == "" {
-		return nil, errors.New("token no longer valid")
+	if account == nil {
+		// An account deleted here comes back if the accounts API still has it.
+		deleted, err := database.GetDeletedAccount(authAccount.Email)
+		if err != nil {
+			return nil, err
+		}
+		if deleted != nil {
+			err = database.ResurrectAccount(authAccount.Email)
+			if err != nil {
+				return nil, err
+			}
+			account, err = database.GetAccount(authAccount.Email)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
-	return account, nil
+	updated := types.Account{
+		Name:           authAccount.Name,
+		Email:          authAccount.Email,
+		Type:           accessType,
+		AuthIdentifier: authAccount.Identifier,
+	}
+	if account == nil {
+		return database.AddAccount(updated)
+	}
+	updated.Identifier = account.Identifier
+	if !account.Equals(&updated) || account.AuthIdentifier != updated.AuthIdentifier {
+		err = database.UpdateAccount(updated)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &updated, nil
 }
 
-func createTokens(email string) (*string, *string, error) {
-	// Create token
-	claims := jwt.MapClaims{}
-	claims["email"] = email
-	claims["authorized"] = true
-	claims["exp"] = time.Now().Add(expirationWindow).Unix()
-	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	token, err := t.SignedString([]byte(config.SecretKey))
+// findAccount finds the account remote keeps for an email. If remote hasn't seen it yet it asks
+// the accounts API, and makes one if the account can use remote. It returns nil if there's no
+// such account.
+func findAccount(email string) (*types.Account, error) {
+	account, err := database.GetAccount(email)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	// Create refresh token
-	claims = jwt.MapClaims{}
-	claims["email"] = email
-	claims["exp"] = time.Now().Add(refreshWindow).Unix()
-	r := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	refresh, err := r.SignedString([]byte(config.RefreshKey))
+	if account != nil {
+		return account, nil
+	}
+	authAccount, err := accountsAPI.GetAccount(email)
+	if errors.Is(err, auth.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return &token, &refresh, nil
+	accessType := authAccount.ServiceType()
+	if accessType == "" {
+		return nil, nil
+	}
+	return localAccount(*authAccount, accessType)
 }
-

@@ -19,7 +19,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package mysql
 
 import (
-	"chronokeep/remote/auth"
 	"chronokeep/remote/database"
 	"chronokeep/remote/util"
 	"context"
@@ -38,11 +37,6 @@ const (
 	dbPort     = 3306
 	dbDriver   = "mysql"
 )
-
-func testHashPassword(pass string) string {
-	hash, _ := auth.HashPassword(pass)
-	return hash
-}
 
 func badTestSetup(t *testing.T) *MySQL {
 	t.Log("Setting up bad test variables.")
@@ -397,9 +391,5 @@ func getTestConfig() *util.Config {
 		DBUser:     dbUser,
 		DBPassword: dbPassword,
 		DBDriver:   dbDriver,
-		AdminEmail: "admin@test.com",
-		AdminName:  "tester number 1",
-		AdminPass:  "password",
 	}
 }
-

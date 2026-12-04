@@ -26,7 +26,6 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func TestAccountValidate(t *testing.T) {
@@ -53,27 +52,13 @@ func TestAccountValidate(t *testing.T) {
 }
 
 func TestAccountEquals(t *testing.T) {
-	a := Account{Identifier: 1, Name: "Jane", Email: "jane@test.com", Type: "free", Locked: true, Password: "x"}
+	a := Account{Identifier: 1, Name: "Jane", Email: "jane@test.com", Type: "free", AuthIdentifier: 5}
 	assert.False(t, a.Equals(nil))
-	// Identifier, password and locked state aren't compared.
+	// Identifiers aren't compared.
 	assert.True(t, a.Equals(&Account{Identifier: 2, Name: "Jane", Email: "jane@test.com", Type: "free"}))
 	assert.False(t, a.Equals(&Account{Name: "Janet", Email: "jane@test.com", Type: "free"}))
 	assert.False(t, a.Equals(&Account{Name: "Jane", Email: "janet@test.com", Type: "free"}))
 	assert.False(t, a.Equals(&Account{Name: "Jane", Email: "jane@test.com", Type: "paid"}))
-}
-
-func TestPasswordIsHashed(t *testing.T) {
-	hash, err := bcrypt.GenerateFromPassword([]byte("password"), bcrypt.MinCost)
-	if err != nil {
-		t.Fatalf("Error hashing password: %v", err)
-	}
-	assert.True(t, (&Account{Password: string(hash)}).PasswordIsHashed())
-	for _, p := range []string{"", "password", "$2a$", "$2a$10$short"} {
-		assert.False(t, (&Account{Password: p}).PasswordIsHashed(), "password %q", p)
-	}
-	// A hash of the empty string doesn't count as hashed (empty should never be a real password).
-	empty, _ := bcrypt.GenerateFromPassword([]byte(""), bcrypt.MinCost)
-	assert.False(t, (&Account{Password: string(empty)}).PasswordIsHashed())
 }
 
 func TestKeyValidate(t *testing.T) {

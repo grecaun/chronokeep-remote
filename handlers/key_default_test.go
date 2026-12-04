@@ -37,13 +37,11 @@ func TestDefaultKeyTypeIsRead(t *testing.T) {
 	h := Handler{}
 	h.Setup()
 	account := variables.accounts[1]
-	token, refresh, err := createTokens(account.Email)
+	token, _, err := createTokens(account.Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
-	account.Token = *token
-	account.RefreshToken = *refresh
-	if err := database.UpdateTokens(account); err != nil {
+	if err := setToken(account, *token); err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
 	send := func(method, target string, body interface{}, handle func(*echo.Context) error) types.Key {

@@ -29,8 +29,7 @@ const (
 	MaxOpenConnections    = 20
 	MaxIdleConnections    = 20
 	MaxConnectionLifetime = time.Minute * 5
-	CurrentVersion        = 7
-	MaxLoginAttempts      = 4
+	CurrentVersion        = 8
 	// HeartbeatMaxAge is how far back GetHeartbeats looks when listing every reader's latest heartbeat.
 	// It doesn't apply when a single reader is asked for by name.
 	HeartbeatMaxAge = time.Hour * 24
@@ -44,18 +43,13 @@ type Database interface {
 	GetAccount(email string) (*types.Account, error)
 	GetAccountByKey(key string) (*types.Account, error)
 	GetAccountByID(id int64) (*types.Account, error)
+	GetAccountByAuthID(id int64) (*types.Account, error)
 	GetAccounts() ([]types.Account, error)
 	AddAccount(account types.Account) (*types.Account, error)
 	DeleteAccount(id int64) error
 	ResurrectAccount(email string) error
 	GetDeletedAccount(email string) (*types.Account, error)
 	UpdateAccount(account types.Account) error
-	ChangePassword(email, newPassword string, logout ...bool) error
-	ChangeEmail(oldEmail, newEmail string) error
-	InvalidPassword(account types.Account) error
-	ValidPassword(account types.Account) error
-	UnlockAccount(account types.Account) error
-	UpdateTokens(account types.Account) error
 	// Read Functions
 	GetReads(account int64, reader_name string, from, to int64) ([]types.Read, error)
 	AddReads(key string, reads []types.Read) ([]types.Read, error)
@@ -81,4 +75,3 @@ type Database interface {
 	// Close the database
 	Close()
 }
-

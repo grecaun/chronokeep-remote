@@ -19,9 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package postgres
 
 import (
-	"chronokeep/remote/auth"
 	"chronokeep/remote/database"
-	"chronokeep/remote/types"
 	"chronokeep/remote/util"
 	"context"
 	"strconv"
@@ -115,35 +113,6 @@ func (p *Postgres) Setup(config *util.Config) error {
 		return p.updateTables(dbVersion, database.CurrentVersion)
 	}
 
-	// Check if there's an account created.
-	accounts, err := p.GetAccounts()
-	if err != nil {
-		return fmt.Errorf("error checking for account: %v", err)
-	}
-	if len(accounts) < 1 {
-		log.Info("Creating admin user.")
-		if config.AdminName == "" || config.AdminEmail == "" || config.AdminPass == "" {
-			return errors.New("admin account doesn't exist and proper credentions have not been supplied")
-		}
-		acc := types.Account{
-			Name:     config.AdminName,
-			Email:    config.AdminEmail,
-			Password: config.AdminPass,
-			Type:     "admin",
-		}
-		err = p.validate.Struct(acc)
-		if err != nil {
-			return fmt.Errorf("error validating base admin account on setup: %v", err)
-		}
-		acc.Password, err = auth.HashPassword(config.AdminPass)
-		if err != nil {
-			return fmt.Errorf("error hashing admin account password on setup: %v", err)
-		}
-		_, err = p.AddAccount(acc)
-		if err != nil {
-			return fmt.Errorf("error adding admin account on setup: %v", err)
-		}
-	}
 	return nil
 }
 
@@ -215,10 +184,12 @@ func (p *Postgres) createTables() error {
 				"account_refresh_token VARCHAR(1000) NOT NULL DEFAULT '', " +
 				"account_locked_until BIGINT NOT NULL DEFAULT 0, " +
 				"account_lockouts INT NOT NULL DEFAULT 0, " +
+				"account_auth_id BIGINT DEFAULT NULL, " +
 				"account_created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, " +
 				"account_updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP," +
 				"account_deleted BOOL DEFAULT FALSE, " +
 				"UNIQUE(account_email), " +
+				"UNIQUE(account_auth_id), " +
 				"PRIMARY KEY (account_id)" +
 				");",
 		},
@@ -474,6 +445,23 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 			}
 		}
 	}
+	if oldVersion < 8 && newVersion >= 8 {
+		log.Debug("Updating to database version 8.")
+		// Logging in moved to the accounts API. Each account here is tied to its account there by id.
+		for _, query := range []string{
+			"ALTER TABLE account ADD COLUMN account_auth_id BIGINT DEFAULT NULL;",
+			"CREATE UNIQUE INDEX IF NOT EXISTS account_auth_id_unique ON account(account_auth_id);",
+		} {
+			_, err := tx.Exec(
+				ctx,
+				query,
+			)
+			if err != nil {
+				tx.Rollback(ctx)
+				return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+			}
+		}
+	}
 	_, err = tx.Exec(
 		ctx,
 		"UPDATE settings SET value=$1 WHERE name='version';",
@@ -498,4 +486,3 @@ func (p *Postgres) updateDB(newdb *pgxpool.Pool) {
 func (p *Postgres) Close() {
 	p.db.Close()
 }
-

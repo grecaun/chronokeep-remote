@@ -19,12 +19,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package util
 
 import (
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -60,11 +58,8 @@ func setConfigEnv(t *testing.T) {
 		"PORT":            "",
 		"VERSION":         "",
 		"AUTOTLS":         "",
-		"SECRET_KEY":      strings.Repeat("s", 20),
-		"REFRESH_KEY":     strings.Repeat("r", 20),
-		"ADMIN_EMAIL":     "",
-		"ADMIN_NAME":      "",
-		"ADMIN_PASS":      "",
+		"ACCOUNTS_URL":    "http://127.0.0.1:8114",
+		"INTERNAL_KEY":    strings.Repeat("k", 20),
 		"DOMAIN":          "",
 	} {
 		t.Setenv(k, v)
@@ -91,9 +86,6 @@ func TestGetConfig(t *testing.T) {
 	t.Setenv("VERSION", "production")
 	t.Setenv("AUTOTLS", "enabled")
 	t.Setenv("DB_PASSWORD", "pass")
-	t.Setenv("ADMIN_EMAIL", "admin@test.com")
-	t.Setenv("ADMIN_NAME", "Admin")
-	t.Setenv("ADMIN_PASS", "password")
 	t.Setenv("DOMAIN", "remote.test")
 	c, err = GetConfig()
 	if assert.NoError(t, err) {
@@ -103,9 +95,8 @@ func TestGetConfig(t *testing.T) {
 		assert.False(t, c.Development)
 		assert.True(t, c.AutoTLS)
 		assert.Equal(t, "pass", c.DBPassword)
-		assert.Equal(t, "admin@test.com", c.AdminEmail)
-		assert.Equal(t, "Admin", c.AdminName)
-		assert.Equal(t, "password", c.AdminPass)
+		assert.Equal(t, "http://127.0.0.1:8114", c.AccountsURL)
+		assert.Equal(t, strings.Repeat("k", 20), c.InternalKey)
 		assert.Equal(t, "remote.test", c.Domain)
 	}
 	t.Log("Testing values that are only on when exactly matched.")
@@ -144,16 +135,15 @@ func TestGetConfigMinimums(t *testing.T) {
 
 func TestGetConfigErrors(t *testing.T) {
 	for name, env := range map[string][2]string{
-		"missing DB_NAME":     {"DB_NAME", ""},
-		"missing DB_HOST":     {"DB_HOST", ""},
-		"missing DB_PORT":     {"DB_PORT", ""},
-		"non-numeric DB_PORT": {"DB_PORT", "abc"},
-		"negative DB_PORT":    {"DB_PORT", "-1"},
-		"missing DB_USER":     {"DB_USER", ""},
-		"missing SECRET_KEY":  {"SECRET_KEY", ""},
-		"short SECRET_KEY":    {"SECRET_KEY", strings.Repeat("s", 19)},
-		"missing REFRESH_KEY": {"REFRESH_KEY", ""},
-		"short REFRESH_KEY":   {"REFRESH_KEY", strings.Repeat("r", 19)},
+		"missing DB_NAME":      {"DB_NAME", ""},
+		"missing DB_HOST":      {"DB_HOST", ""},
+		"missing DB_PORT":      {"DB_PORT", ""},
+		"non-numeric DB_PORT":  {"DB_PORT", "abc"},
+		"negative DB_PORT":     {"DB_PORT", "-1"},
+		"missing DB_USER":      {"DB_USER", ""},
+		"missing ACCOUNTS_URL": {"ACCOUNTS_URL", ""},
+		"missing INTERNAL_KEY": {"INTERNAL_KEY", ""},
+		"short INTERNAL_KEY":   {"INTERNAL_KEY", strings.Repeat("k", 19)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			setConfigEnv(t)
@@ -162,47 +152,5 @@ func TestGetConfigErrors(t *testing.T) {
 			assert.Error(t, err)
 			assert.Nil(t, c)
 		})
-	}
-}
-
-func TestGetTokenAndEmail(t *testing.T) {
-	secret := strings.Repeat("s", 20)
-	t.Setenv("SECRET_KEY", secret)
-	sign := func(method jwt.SigningMethod, key interface{}, claims jwt.MapClaims) string {
-		s, err := jwt.NewWithClaims(method, claims).SignedString(key)
-		if err != nil {
-			t.Fatalf("Error signing token: %v", err)
-		}
-		return s
-	}
-	call := func(auth string) (*string, *string, error) {
-		r := httptest.NewRequest("GET", "/", nil)
-		if auth != "" {
-			r.Header.Set("Authorization", auth)
-		}
-		return GetTokenAndEmail(r)
-	}
-	future := time.Now().Add(time.Hour).Unix()
-	valid := sign(jwt.SigningMethodHS256, []byte(secret), jwt.MapClaims{"email": "j@test.com", "exp": future})
-	tok, email, err := call("Bearer " + valid)
-	if assert.NoError(t, err) && assert.NotNil(t, email) && assert.NotNil(t, tok) {
-		assert.Equal(t, "j@test.com", *email)
-		assert.Equal(t, valid, *tok)
-	}
-	for name, auth := range map[string]string{
-		"no header":        "",
-		"no bearer":        valid,
-		"extra part":       "Bearer " + valid + " extra",
-		"not a token":      "Bearer not-a-token",
-		"wrong secret":     "Bearer " + sign(jwt.SigningMethodHS256, []byte(strings.Repeat("x", 20)), jwt.MapClaims{"email": "j@test.com", "exp": future}),
-		"expired":          "Bearer " + sign(jwt.SigningMethodHS256, []byte(secret), jwt.MapClaims{"email": "j@test.com", "exp": time.Now().Add(-time.Hour).Unix()}),
-		"alg none":         "Bearer " + sign(jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, jwt.MapClaims{"email": "j@test.com", "exp": future}),
-		"no email":         "Bearer " + sign(jwt.SigningMethodHS256, []byte(secret), jwt.MapClaims{"exp": future}),
-		"non-string email": "Bearer " + sign(jwt.SigningMethodHS256, []byte(secret), jwt.MapClaims{"email": 5, "exp": future}),
-	} {
-		tok, email, err := call(auth)
-		assert.Error(t, err, name)
-		assert.Nil(t, tok, name)
-		assert.Nil(t, email, name)
 	}
 }

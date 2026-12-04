@@ -35,16 +35,14 @@ func setupReadsTests() {
 	if len(accounts) < 1 {
 		accounts = []types.Account{
 			{
-				Name:     "John Smith",
-				Email:    "j@test.com",
-				Type:     "admin",
-				Password: testHashPassword("password"),
+				Name:  "John Smith",
+				Email: "j@test.com",
+				Type:  "admin",
 			},
 			{
-				Name:     "Rose MacDonald",
-				Email:    "rose2004@test.com",
-				Type:     "paid",
-				Password: testHashPassword("password"),
+				Name:  "Rose MacDonald",
+				Email: "rose2004@test.com",
+				Type:  "paid",
 			},
 		}
 	}
@@ -505,4 +503,3 @@ func TestNoDatabaseRead(t *testing.T) {
 		t.Fatal("Expected error on delete reader reads.")
 	}
 }
-

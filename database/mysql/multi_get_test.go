@@ -27,22 +27,19 @@ import (
 func setupMultiTests() {
 	accounts = []types.Account{
 		{
-			Name:     "John Smith",
-			Email:    "j@test.com",
-			Type:     "admin",
-			Password: testHashPassword("password"),
+			Name:  "John Smith",
+			Email: "j@test.com",
+			Type:  "admin",
 		},
 		{
-			Name:     "Rose MacDonald",
-			Email:    "rose2004@test.com",
-			Type:     "paid",
-			Password: testHashPassword("password"),
+			Name:  "Rose MacDonald",
+			Email: "rose2004@test.com",
+			Type:  "paid",
 		},
 		{
-			Name:     "Tia Johnson",
-			Email:    "tiatheway@test.com",
-			Type:     "free",
-			Password: testHashPassword("password"),
+			Name:  "Tia Johnson",
+			Email: "tiatheway@test.com",
+			Type:  "free",
 		},
 	}
 }
@@ -115,4 +112,3 @@ func TestNoDatabaseMultiGet(t *testing.T) {
 		t.Fatal("Expected error on get account and key.")
 	}
 }
-

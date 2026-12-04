@@ -7,7 +7,8 @@ collected from anywhere.
 ## API
 
 Most requests are authorized with an API key, sent as `Authorization: Bearer <key>`.
-Account management uses the token from `POST /account/login` instead.
+The account and key routes use an access token from the Chronokeep accounts API instead (see
+[Accounts](#accounts)).
 
 | Group | Routes |
 |---|---|
@@ -15,7 +16,7 @@ Account management uses the token from `POST /account/login` instead.
 | Readers | `GET /readers` |
 | Heartbeats | `POST /heartbeat`, `GET /heartbeats` |
 | Notifications | `POST /notifications/save`, `GET /notifications/get` |
-| Accounts and keys | `/account/...`, `/key/...` |
+| Accounts and keys | `/account`, `/account/all`, `/key`, `/key/add`, `/key/update`, `/key/delete` |
 | Health | `/health` |
 
 ### Heartbeats and notifications
@@ -48,13 +49,8 @@ Settings come from environment variables.
 | `VERSION` | | `production` for production. Anything else runs in development mode, which logs request and response bodies (with secrets hidden). |
 | `AUTOTLS` | | `enabled` to serve HTTPS with a Let's Encrypt certificate. |
 | `DOMAIN` | With `AUTOTLS` | The domain the certificate is for. |
-| `SECRET_KEY` | Yes | Signs account tokens. At least 20 characters. |
-| `REFRESH_KEY` | Yes | Signs refresh tokens. At least 20 characters. |
-| `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASS` | First run | Used to create the first admin account when there are no accounts. |
-| `SMTP_HOST`, `SMTP_PORT` | | Mail server for alerts, such as an account being locked again and again. `SMTP_PORT` defaults to `587`, which must support STARTTLS. Without `SMTP_HOST`, alerts are only logged. |
-| `SMTP_USER`, `SMTP_PASSWORD` | | Mail server login. |
-| `SMTP_FROM` | | The address alerts come from. Defaults to `SMTP_USER`. |
-| `ALERT_EMAIL` | | Also gets every alert. |
+| `ACCOUNTS_URL` | Yes | The accounts API's internal address, such as `http://127.0.0.1:8114`. |
+| `INTERNAL_KEY` | Yes | The accounts API's `INTERNAL_KEY`. At least 20 characters. |
 | `BAN_ALLOWLIST` | | IPs or CIDRs, separated by commas, that are never banned for probing (see below). |
 
 ## Running
@@ -81,24 +77,25 @@ after the daily restart so it reads the new log file.
 
 ## Security
 
-### Logins
+### Accounts
 
-Each IP address can make 10 requests to `/account/login` and `/account/refresh` at once, then one
-every 6 seconds; anything more gets a 429. The IP is found the same way as for probe bans
-(see below), so clients behind nginx are counted apart and nobody can fake theirs.
+Logging in, refreshing tokens, passwords, locking and adding or changing accounts all happen in the
+Chronokeep accounts API, so the same login works here and on results. Remote has no login routes.
 
-Five wrong passwords in a row lock an account, admin accounts included, for 15 minutes. Each lock
-after that, without a successful login in between, is twice as long as the last (30 minutes, an
-hour, and so on), up to a day. When a lock runs out the account can log in again, and a successful
-login resets the count. An admin can still unlock an account early. Logins for the same account are
-checked one at a time, so guesses sent together can't all be checked before the lock lands.
+Each request to an account or key route sends its access token to the accounts API's internal
+`/verify`, which says whose token it is and what type of account (`admin`, `free` or `paid`) it is
+on remote. Remote keeps its own row for each account, since keys belong to it. The first time an
+account is seen it's matched to the row with the same email, so accounts from before the accounts
+API keep their keys, and from then on its name, email and type are copied from the accounts API on
+each request. An account the accounts API has that remote hasn't seen yet is added when it first
+logs in, or when an admin looks it up or adds a key for it.
 
-From the third lock in a row, each lock is logged as a warning and, if `SMTP_HOST` is set, emailed
-to the account and to `ALERT_EMAIL`.
+If the accounts API turns down `INTERNAL_KEY`, remote logs it as an error rather than treating it as
+a bad token. Account and key routes answer 401 while the accounts API can't be reached; API keys
+keep working, so readers can still send reads and heartbeats.
 
-Every failed login, whether the email has no account, the password is wrong or the account is
-locked, answers `Invalid Credentials` after 2 seconds, so neither the answer nor the time it takes
-shows which emails have accounts or which accounts are locked.
+The old password and token columns are left in the account table, since the accounts API's
+`-import` reads passwords from them.
 
 ### Development logging
 

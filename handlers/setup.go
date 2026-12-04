@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package handlers
 
 import (
+	"chronokeep/remote/auth"
 	db "chronokeep/remote/database"
 	"chronokeep/remote/database/mysql"
 	"chronokeep/remote/database/postgres"
@@ -32,10 +33,13 @@ import (
 var (
 	database db.Database
 	config   *util.Config
+	// accountsAPI checks account tokens and looks up accounts. Logging in happens in the accounts API.
+	accountsAPI auth.Accounts
 )
 
 func Setup(inCfg *util.Config) error {
 	config = inCfg
+	accountsAPI = auth.NewAccountsAPI(config.AccountsURL, config.InternalKey)
 	switch config.DBDriver {
 	case "mysql":
 		log.Info("Database set to MySQL")
@@ -58,4 +62,3 @@ func (h *Handler) Setup() {
 	// Set up Validator.
 	h.validate = validator.New()
 }
-

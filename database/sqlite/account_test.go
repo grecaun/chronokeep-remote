@@ -19,8 +19,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package sqlite
 
 import (
-	"chronokeep/remote/auth"
-	"chronokeep/remote/database"
 	"chronokeep/remote/types"
 	"testing"
 	"time"
@@ -36,46 +34,39 @@ func setupAccountTests() {
 	if len(accounts) < 1 {
 		accounts = []types.Account{
 			{
-				Name:     "John Smith",
-				Email:    "j@test.com",
-				Type:     "admin",
-				Password: testHashPassword(testPassword1),
+				Name:  "John Smith",
+				Email: "j@test.com",
+				Type:  "admin",
 			},
 			{
-				Name:     "Jerry Garcia",
-				Email:    "jgarcia@test.com",
-				Type:     "free",
-				Password: testHashPassword(testPassword1),
+				Name:  "Jerry Garcia",
+				Email: "jgarcia@test.com",
+				Type:  "free",
 			},
 			{
-				Name:     "Rose MacDonald",
-				Email:    "rose2004@test.com",
-				Type:     "paid",
-				Password: testHashPassword(testPassword1),
+				Name:  "Rose MacDonald",
+				Email: "rose2004@test.com",
+				Type:  "paid",
 			},
 			{
-				Name:     "Tia Johnson",
-				Email:    "tiatheway@test.com",
-				Type:     "free",
-				Password: testHashPassword(testPassword1),
+				Name:  "Tia Johnson",
+				Email: "tiatheway@test.com",
+				Type:  "free",
 			},
 			{
-				Name:     "Thomas Donaldson",
-				Email:    "tdon@test.com",
-				Type:     "admin",
-				Password: testHashPassword(testPassword1),
+				Name:  "Thomas Donaldson",
+				Email: "tdon@test.com",
+				Type:  "admin",
 			},
 			{
-				Name:     "Ester White",
-				Email:    "white@test.com",
-				Type:     "test",
-				Password: testHashPassword(testPassword1),
+				Name:  "Ester White",
+				Email: "white@test.com",
+				Type:  "test",
 			},
 			{
-				Name:     "Ricky Reagan",
-				Email:    "rreagan@test.com",
-				Type:     "free",
-				Password: testHashPassword(testPassword1),
+				Name:  "Ricky Reagan",
+				Email: "rreagan@test.com",
+				Type:  "free",
 			},
 		}
 	}
@@ -496,115 +487,6 @@ func TestGetDeletedAccount(t *testing.T) {
 	}
 }
 
-func TestChangePassword(t *testing.T) {
-	db, finalize, err := setupTests(t)
-	if err != nil {
-		t.Fatalf("setup error: %v", err)
-	}
-	defer finalize(t)
-	setupAccountTests()
-	nAccount, _ := db.AddAccount(accounts[0])
-	hashPass, _ := auth.HashPassword(testPassword2)
-	err = db.ChangePassword(nAccount.Email, hashPass)
-	if err != nil {
-		t.Fatalf("error changing password: %v", err)
-	}
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount == nil {
-		t.Fatal("get account failure")
-	}
-	err = auth.VerifyPassword(nAccount.Password, testPassword2)
-	if err != nil {
-		t.Errorf("password doesn't match: %v", err)
-	}
-	nAccount.Token = "testToken1"
-	nAccount.RefreshToken = "testToken2"
-	_ = db.UpdateTokens(*nAccount)
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount.Token == "" || nAccount.RefreshToken == "" {
-		t.Error("Expected tokens to be set.")
-	}
-	err = db.ChangePassword(nAccount.Email, hashPass, true)
-	if err != nil {
-		t.Fatalf("error changing password: %v", err)
-	}
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount.Token != "" || nAccount.RefreshToken != "" {
-		t.Errorf("Expected tokens not to be set. Found Token %v and Refresh Token %v.", nAccount.Token, nAccount.RefreshToken)
-	}
-}
-
-func TestChangeEmail(t *testing.T) {
-	db, finalize, err := setupTests(t)
-	if err != nil {
-		t.Fatalf("setup error: %v", err)
-	}
-	defer finalize(t)
-	setupAccountTests()
-	nAccount, _ := db.AddAccount(accounts[0])
-	newEmail := "new_email2020@test.com"
-	nAccount.Token = "testToken1"
-	nAccount.RefreshToken = "testToken2"
-	_ = db.UpdateTokens(*nAccount)
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount.Token == "" || nAccount.RefreshToken == "" {
-		t.Error("Expected tokens to be set.")
-	}
-	err = db.ChangeEmail(nAccount.Email, newEmail)
-	if err != nil {
-		t.Fatalf("error changing email: %v", err)
-	}
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount != nil {
-		t.Errorf("account retrieved when the email should have changed: %v", nAccount)
-	}
-	nAccount, _ = db.GetAccount(newEmail)
-	if nAccount == nil {
-		t.Error("account with new email not found")
-	} else if nAccount.Token != "" || nAccount.RefreshToken != "" {
-		t.Errorf("Expected tokens not to be set. Found Token %v and Refresh Token %v.", nAccount.Token, nAccount.RefreshToken)
-	}
-}
-
-func TestInvalidPassword(t *testing.T) {
-	db, finalize, err := setupTests(t)
-	if err != nil {
-		t.Fatalf("setup error: %v", err)
-	}
-	defer finalize(t)
-	setupAccountTests()
-	nAccount, _ := db.AddAccount(accounts[0])
-	nAccount.Token = "testToken1"
-	nAccount.RefreshToken = "testToken2"
-	_ = db.UpdateTokens(*nAccount)
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	var dAccount *types.Account
-	if nAccount.Token == "" || nAccount.RefreshToken == "" {
-		t.Error("Expected tokens to be set.")
-	}
-	for i := 1; i <= database.MaxLoginAttempts+3; i++ {
-		err = db.InvalidPassword(*nAccount)
-		if err != nil {
-			t.Fatalf("(%v) error telling the database about an invalid password: %v", i, err)
-		}
-		dAccount, _ = db.GetAccount(nAccount.Email)
-		if dAccount.WrongPassAttempts > database.MaxLoginAttempts && dAccount.Locked == false {
-			t.Errorf("account is not locked after (%v) invalid password attempts; should be after (%v)", i, database.MaxLoginAttempts+1)
-			if dAccount.Token != "" || dAccount.RefreshToken != "" {
-				t.Errorf("Expected tokens not to be set. Found Token %v and Refresh Token %v.", dAccount.Token, dAccount.RefreshToken)
-			}
-		} else if dAccount.WrongPassAttempts <= database.MaxLoginAttempts && dAccount.Locked == true {
-			t.Errorf("account is locked after (%v) invalid password attempts; should be (%v)", i, database.MaxLoginAttempts+1)
-			if dAccount.Token == "" || dAccount.RefreshToken == "" {
-				t.Error("Expected tokens to be set.")
-			}
-		}
-		if dAccount.WrongPassAttempts != i {
-			t.Errorf("wrong password attempts set to %v, should be %v", dAccount.WrongPassAttempts, i)
-		}
-	}
-}
-
 func TestGetAccountByKey(t *testing.T) {
 	db, finalize, err := setupTests(t)
 	if err != nil {
@@ -699,108 +581,11 @@ func TestGetAccountByID(t *testing.T) {
 	}
 }
 
-func TestUpdateTokens(t *testing.T) {
-	db, finalize, err := setupTests(t)
-	if err != nil {
-		t.Fatalf("setup error: %v", err)
-	}
-	defer finalize(t)
-	setupAccountTests()
-	oAccount := accounts[0]
-	nAccount, _ := db.AddAccount(oAccount)
-	nAccount.Token = "testtoken1"
-	nAccount.RefreshToken = "refreshtoken1"
-	err = db.UpdateTokens(*nAccount)
-	if err != nil {
-		t.Fatalf("Error updating tokens: %v", err)
-	}
-	dAccount, _ := db.GetAccount(nAccount.Email)
-	if dAccount.Token != nAccount.Token {
-		t.Errorf("Expected token %v, found %v.", nAccount.Token, dAccount.Token)
-	}
-	if dAccount.RefreshToken != nAccount.RefreshToken {
-		t.Errorf("Expected refresh token %v, found %v.", nAccount.RefreshToken, dAccount.RefreshToken)
-	}
-}
-
-func TestValidPassword(t *testing.T) {
-	db, finalize, err := setupTests(t)
-	if err != nil {
-		t.Fatalf("setup error: %v", err)
-	}
-	defer finalize(t)
-	setupAccountTests()
-	nAccount, _ := db.AddAccount(accounts[0])
-	for i := 1; i <= database.MaxLoginAttempts-2; i++ {
-		err = db.InvalidPassword(*nAccount)
-		if err != nil {
-			t.Fatalf("(%v) error telling the database about an invalid password: %v", i, err)
-		}
-	}
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount.WrongPassAttempts < 1 {
-		t.Errorf("Expected more than 1 wrong pass attempts; found %v.", nAccount.WrongPassAttempts)
-	}
-	err = db.ValidPassword(*nAccount)
-	if err != nil {
-		t.Fatalf("Valid password threw an error: %v", err)
-	}
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount.WrongPassAttempts != 0 {
-		t.Errorf("Expected zero wrong pass attempts; found %v.", nAccount.WrongPassAttempts)
-	}
-	// Test to make sure we don't unlock if locked.
-	for i := 1; i <= database.MaxLoginAttempts+3; i++ {
-		err = db.InvalidPassword(*nAccount)
-		if err != nil {
-			t.Fatalf("(%v) error telling the database about an invalid password: %v", i, err)
-		}
-	}
-	err = db.ValidPassword(*nAccount)
-	if err == nil {
-		t.Fatal("Expected an error on valid password attempt for locked account.")
-	}
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount.WrongPassAttempts == 0 {
-		t.Errorf("Expected wrong password attempts; found %v.", nAccount.WrongPassAttempts)
-	}
-}
-
-func TestUnlockAccount(t *testing.T) {
-	db, finalize, err := setupTests(t)
-	if err != nil {
-		t.Fatalf("setup error: %v", err)
-	}
-	defer finalize(t)
-	setupAccountTests()
-	nAccount, _ := db.AddAccount(accounts[0])
-	// Should throw error if account isn't locked
-	err = db.UnlockAccount(*nAccount)
-	if err == nil {
-		t.Fatal("no error thrown on unlock of unlocked account")
-	}
-	for i := 1; i <= database.MaxLoginAttempts+3; i++ {
-		err = db.InvalidPassword(*nAccount)
-		if err != nil {
-			t.Fatalf("(%v) error telling the database about an invalid password: %v", i, err)
-		}
-	}
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	err = db.UnlockAccount(*nAccount)
-	if err != nil {
-		t.Fatalf("Unexpected error on unlock account: %v", err)
-	}
-	nAccount, _ = db.GetAccount(nAccount.Email)
-	if nAccount.WrongPassAttempts != 0 {
-		t.Errorf("Expected wrong pass attempts to be reset to 0; found %v.", nAccount.WrongPassAttempts)
-	}
-}
-
 func TestInternalAccount(t *testing.T) {
 	// test nil, nil, nil for get internal account
 	db, finalize, _ := setupTests(t)
 	defer finalize(t)
-	_, err := db.getAccountInternal(nil, nil, nil)
+	_, err := db.getAccountInternal(nil, nil, nil, nil)
 	if err == nil {
 		t.Fatalf("Expected error getting account internal with no values given.")
 	}
@@ -845,31 +630,7 @@ func TestBadDatabaseAccount(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Expected error updating account.")
 	}
-	err = db.ChangePassword("", "", true)
-	if err == nil {
-		t.Fatalf("Expected error changing password.")
-	}
-	err = db.UpdateTokens(types.Account{})
-	if err == nil {
-		t.Fatalf("Expected error updating tokens.")
-	}
-	err = db.ChangeEmail("", "")
-	if err == nil {
-		t.Fatalf("Expected error changing email.")
-	}
-	err = db.InvalidPassword(types.Account{})
-	if err == nil {
-		t.Fatalf("Expected error setting invalid password.")
-	}
-	err = db.ValidPassword(types.Account{})
-	if err == nil {
-		t.Fatalf("Expected error setting valid password.")
-	}
-	err = db.UnlockAccount(types.Account{})
-	if err == nil {
-		t.Fatalf("Expected error unlocking account.")
-	}
-	_, err = db.getAccountInternal(nil, nil, nil)
+	_, err = db.getAccountInternal(nil, nil, nil, nil)
 	if err == nil {
 		t.Fatalf("Expected error getting account internal with no values given.")
 	}
@@ -914,33 +675,69 @@ func TestNoDatabaseAccount(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Expected error updating account.")
 	}
-	err = db.ChangePassword("", "", true)
-	if err == nil {
-		t.Fatalf("Expected error changing password.")
-	}
-	err = db.UpdateTokens(types.Account{})
-	if err == nil {
-		t.Fatalf("Expected error updating tokens.")
-	}
-	err = db.ChangeEmail("", "")
-	if err == nil {
-		t.Fatalf("Expected error changing email.")
-	}
-	err = db.InvalidPassword(types.Account{})
-	if err == nil {
-		t.Fatalf("Expected error setting invalid password.")
-	}
-	err = db.ValidPassword(types.Account{})
-	if err == nil {
-		t.Fatalf("Expected error setting valid password.")
-	}
-	err = db.UnlockAccount(types.Account{})
-	if err == nil {
-		t.Fatalf("Expected error unlocking account.")
-	}
-	_, err = db.getAccountInternal(nil, nil, nil)
+	_, err = db.getAccountInternal(nil, nil, nil, nil)
 	if err == nil {
 		t.Fatalf("Expected error getting account internal with no values given.")
 	}
 }
 
+func TestAccountAuthIdentifier(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	setupAccountTests()
+	// An account from before the accounts API has no id from it until it's tied to one.
+	nAccount, err := db.AddAccount(accounts[0])
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	if nAccount.AuthIdentifier != 0 {
+		t.Errorf("Expected no accounts API id, found %v.", nAccount.AuthIdentifier)
+	}
+	found, err := db.GetAccountByAuthID(77)
+	if err != nil {
+		t.Fatalf("Error getting account by accounts API id: %v", err)
+	}
+	if found != nil {
+		t.Errorf("Expected no account with accounts API id 77, found %+v.", *found)
+	}
+	nAccount.AuthIdentifier = 77
+	nAccount.Email = "changed@test.com"
+	err = db.UpdateAccount(*nAccount)
+	if err != nil {
+		t.Fatalf("Error updating account: %v", err)
+	}
+	found, err = db.GetAccountByAuthID(77)
+	if err != nil {
+		t.Fatalf("Error getting account by accounts API id: %v", err)
+	}
+	if found == nil || found.Identifier != nAccount.Identifier || found.Email != "changed@test.com" || found.AuthIdentifier != 77 {
+		t.Fatalf("Expected the updated account, found %+v.", found)
+	}
+	// A new account can be added with its accounts API id, but two can't share one.
+	added, err := db.AddAccount(types.Account{Name: "New", Email: "new@test.com", Type: "free", AuthIdentifier: 78})
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	if added.AuthIdentifier != 78 {
+		t.Errorf("Expected accounts API id 78, found %v.", added.AuthIdentifier)
+	}
+	_, err = db.AddAccount(types.Account{Name: "Other", Email: "other@test.com", Type: "free", AuthIdentifier: 78})
+	if err == nil {
+		t.Error("Expected error adding a second account with the same accounts API id.")
+	}
+	accounts, err := db.GetAccounts()
+	if err != nil {
+		t.Fatalf("Error getting accounts: %v", err)
+	}
+	if len(accounts) != 2 {
+		t.Errorf("Expected 2 accounts, found %v.", len(accounts))
+	}
+	none := SQLite{}
+	_, err = none.GetAccountByAuthID(77)
+	if err == nil {
+		t.Error("Expected error getting account by accounts API id without a database.")
+	}
+}

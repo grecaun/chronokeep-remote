@@ -36,7 +36,7 @@ func (m *MySQL) GetKeyAndAccount(key string) (*types.MultiKey, error) {
 	res, err := db.QueryContext(
 		ctx,
 		"SELECT "+
-			"account_id, account_name, account_email, account_type, account_locked, "+
+			"account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0), "+
 			"key_value, key_type, key_name, valid_until "+
 			"FROM account NATURAL JOIN api_key WHERE account_deleted=FALSE AND key_deleted=FALSE AND key_value=?",
 		key,
@@ -55,7 +55,7 @@ func (m *MySQL) GetKeyAndAccount(key string) (*types.MultiKey, error) {
 			&outVal.Account.Name,
 			&outVal.Account.Email,
 			&outVal.Account.Type,
-			&outVal.Account.Locked,
+			&outVal.Account.AuthIdentifier,
 			&outVal.Key.Value,
 			&outVal.Key.Type,
 			&outVal.Key.Name,
@@ -69,4 +69,3 @@ func (m *MySQL) GetKeyAndAccount(key string) (*types.MultiKey, error) {
 	}
 	return nil, nil
 }
-

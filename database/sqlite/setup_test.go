@@ -31,7 +31,8 @@ func TestSetupNilConfig(t *testing.T) {
 	}
 }
 
-func TestSetupCreatesAdminOnce(t *testing.T) {
+func TestSetupMakesNoAccounts(t *testing.T) {
+	// Accounts come from the accounts API, so setup doesn't make an admin any more.
 	o := &SQLite{}
 	config := getTestConfig()
 	if err := o.Setup(config); err != nil {
@@ -42,47 +43,11 @@ func TestSetupCreatesAdminOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Error getting accounts: %v", err)
 	}
-	if len(accounts) != 1 || accounts[0].Email != config.AdminEmail || accounts[0].Type != "admin" {
-		t.Fatalf("Expected one admin account %v, found %+v", config.AdminEmail, accounts)
+	if len(accounts) != 0 {
+		t.Fatalf("Expected no accounts, found %+v", accounts)
 	}
-	admin, err := o.GetAccount(config.AdminEmail)
-	if err != nil || admin == nil {
-		t.Fatalf("Error getting admin account: %v", err)
-	}
-	if !admin.PasswordIsHashed() || admin.Password == config.AdminPass {
-		t.Error("Expected the admin password to be stored hashed.")
-	}
-	// Running setup again on a current database doesn't add another admin.
 	if err := o.Setup(config); err != nil {
 		t.Fatalf("Error running setup a second time: %v", err)
-	}
-	accounts, err = o.GetAccounts()
-	if err != nil {
-		t.Fatalf("Error getting accounts: %v", err)
-	}
-	if len(accounts) != 1 {
-		t.Fatalf("Expected one account after second setup, found %v", len(accounts))
-	}
-}
-
-func TestSetupWithoutAdminCredentials(t *testing.T) {
-	for _, field := range []string{"name", "email", "pass"} {
-		o := &SQLite{}
-		config := getTestConfig()
-		switch field {
-		case "name":
-			config.AdminName = ""
-		case "email":
-			config.AdminEmail = ""
-		case "pass":
-			config.AdminPass = ""
-		}
-		err := o.Setup(config)
-		if err == nil {
-			t.Errorf("Expected error setting up a new database without admin %v.", field)
-		}
-		o.dropTables()
-		o.Close()
 	}
 }
 
@@ -101,9 +66,12 @@ func TestSetupUpgradesOldDatabase(t *testing.T) {
 		t.Fatalf("Expected version %v after Setup, found %v", database.CurrentVersion, v)
 	}
 	// The tables added by upgrades are usable.
-	acc, err := o.AddAccount(types.Account{Name: "Up Grade", Email: "upgrade@test.com", Type: "free", Password: testHashPassword("password")})
+	acc, err := o.AddAccount(types.Account{Name: "Up Grade", Email: "upgrade@test.com", Type: "free", AuthIdentifier: 9})
 	if err != nil || acc == nil {
 		t.Fatalf("Error adding account: %v", err)
+	}
+	if found, err := o.GetAccountByAuthID(9); err != nil || found == nil || found.Identifier != acc.Identifier {
+		t.Fatalf("Expected the account by its accounts API id after upgrade, found %+v (%v)", found, err)
 	}
 	if _, err := o.AddKey(types.Key{AccountIdentifier: acc.Identifier, Value: "upgrade-key", Type: "write", Name: "reader"}); err != nil {
 		t.Fatalf("Error adding key: %v", err)
