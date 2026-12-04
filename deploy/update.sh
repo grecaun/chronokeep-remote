@@ -3,7 +3,7 @@
 DEST=/chronokeep/remote/
 SERVICE_NAME=chronokeep-remote
 REPO_URL='https://api.github.com/repos/grecaun/chronokeep-remote/releases/latest'
-UPDATE_SCRIPT_URL='https://raw.githubusercontent.com/grecaun/chronokeep-remote/main/update.sh'
+UPDATE_SCRIPT_URL='https://raw.githubusercontent.com/grecaun/chronokeep-remote/main/deploy/update.sh'
 
 VERSION=1
 

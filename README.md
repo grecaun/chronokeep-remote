@@ -75,6 +75,11 @@ day's log is its own file, syncs the logs to Google Drive each morning, and arch
 previous month's logs on the 1st. If you use the fail2ban jail below, also reload it just
 after the daily restart so it reads the new log file.
 
+`deploy/` holds what the server needs besides the program: `update.sh` and `zip-logs.sh` (which
+archives the previous month's logs), copied to `/chronokeep/remote/` as they are, the service file, the
+nginx site, and an example of the `run.sh` it starts, with
+placeholders for its secrets, since the real one is never committed.
+
 ## Security
 
 ### Accounts

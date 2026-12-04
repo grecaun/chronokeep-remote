@@ -25,4 +25,10 @@ remote
 *crontab*
 *.service
 *.sh
+# scripts and examples with no secrets in them
+!deploy/update.sh
+!deploy/zip-logs.sh
+!deploy/*.example.sh
+!deploy/*.service
+!deploy/*.nginx.conf
 *.sqlite
