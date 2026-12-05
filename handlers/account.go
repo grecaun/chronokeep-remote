@@ -52,7 +52,7 @@ func (h Handler) GetAccount(c *echo.Context) error {
 			return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 		}
 	}
-	keys, err := database.GetAccountKeys(account.Email)
+	keys, err := database.GetAccountKeys(account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
 	}

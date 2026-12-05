@@ -26,7 +26,7 @@ import (
 	"time"
 )
 
-func (s *SQLite) GetAccountKeys(email string) ([]types.Key, error) {
+func (s *SQLite) GetAccountKeys(account int64) ([]types.Key, error) {
 	db, err := s.GetDB()
 	if err != nil {
 		return nil, err
@@ -35,8 +35,8 @@ func (s *SQLite) GetAccountKeys(email string) ([]types.Key, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT account_id, key_name, key_value, key_type, valid_until FROM api_key NATURAL JOIN account WHERE key_deleted=FALSE AND account_email=?;",
-		email,
+		"SELECT account_id, key_name, key_value, key_type, valid_until FROM api_key WHERE key_deleted=FALSE AND account_id=?;",
+		account,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving key: %v", err)

@@ -100,6 +100,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("Error setting up database. %v", err)
 	}
+	// Keys belong to accounts in the accounts API, so check which of those have been deleted or locked.
+	handlers.WatchInactiveAccounts()
 	log.Info("Binding ")
 	// Set up API handlers.
 	handler := handlers.Handler{}

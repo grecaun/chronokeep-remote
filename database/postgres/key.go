@@ -26,7 +26,7 @@ import (
 	"time"
 )
 
-func (p *Postgres) GetAccountKeys(email string) ([]types.Key, error) {
+func (p *Postgres) GetAccountKeys(account int64) ([]types.Key, error) {
 	db, err := p.GetDB()
 	if err != nil {
 		return nil, err
@@ -35,8 +35,8 @@ func (p *Postgres) GetAccountKeys(email string) ([]types.Key, error) {
 	defer cancelfunc()
 	res, err := db.Query(
 		ctx,
-		"SELECT account_id, key_name, key_value, key_type, valid_until FROM api_key NATURAL JOIN account WHERE key_deleted=FALSE AND account_email=$1;",
-		email,
+		"SELECT account_id, key_name, key_value, key_type, valid_until FROM api_key WHERE key_deleted=FALSE AND account_id=$1;",
+		account,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving key: %v", err)

@@ -40,7 +40,7 @@ func (h Handler) GetReads(c *echo.Context) error {
 	if err := c.Bind(&request); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -81,7 +81,7 @@ func (h Handler) AddReads(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// check if key exists
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -129,7 +129,7 @@ func (h Handler) DeleteReads(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// check if key exists
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}

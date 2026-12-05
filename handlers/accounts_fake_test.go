@@ -117,6 +117,19 @@ func (f *fakeAccounts) GetAccount(email string) (*auth.Account, error) {
 	}, nil
 }
 
+// InactiveAccounts gives the accounts the accounts API no longer has.
+func (f *fakeAccounts) InactiveAccounts() ([]int64, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	ids := make([]int64, 0)
+	for id, gone := range f.gone {
+		if gone {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
 // fake returns the fake accounts API the tests are using.
 func fake() *fakeAccounts {
 	return accountsAPI.(*fakeAccounts)

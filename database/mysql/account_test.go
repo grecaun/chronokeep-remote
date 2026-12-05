@@ -358,7 +358,7 @@ func TestDeleteAccount(t *testing.T) {
 	if dAccount != nil {
 		t.Error("Unexpectedly found a deleted account.")
 	}
-	keys, _ = db.GetAccountKeys(nAccount.Email)
+	keys, _ = db.GetAccountKeys(nAccount.Identifier)
 	if len(keys) != 0 {
 		t.Errorf("expected to find %v keys after deleting account, found %v", 0, len(keys))
 	}

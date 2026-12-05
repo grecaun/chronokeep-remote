@@ -35,7 +35,7 @@ func (h Handler) GetReaders(c *echo.Context) error {
 		return getAPIError(c, http.StatusUnauthorized, "Key Not Provided in Authorization Header", nil)
 	}
 	// Get account key is attached to
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -46,7 +46,7 @@ func (h Handler) GetReaders(c *echo.Context) error {
 	if mkey.Key.Expired() {
 		return getAPIError(c, http.StatusUnauthorized, "Expired Key", nil)
 	}
-	keys, err := database.GetAccountKeys(mkey.Account.Email)
+	keys, err := database.GetAccountKeys(mkey.Account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Reader Names", err)
 	}

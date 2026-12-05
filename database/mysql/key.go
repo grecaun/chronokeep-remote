@@ -26,7 +26,7 @@ import (
 	"time"
 )
 
-func (m *MySQL) GetAccountKeys(email string) ([]types.Key, error) {
+func (m *MySQL) GetAccountKeys(account int64) ([]types.Key, error) {
 	db, err := m.GetDB()
 	if err != nil {
 		return nil, err
@@ -35,8 +35,8 @@ func (m *MySQL) GetAccountKeys(email string) ([]types.Key, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT account_id, key_name, key_value, key_type, valid_until FROM api_key NATURAL JOIN account WHERE key_deleted=FALSE AND account_email=?;",
-		email,
+		"SELECT account_id, key_name, key_value, key_type, valid_until FROM api_key WHERE key_deleted=FALSE AND account_id=?;",
+		account,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving key: %v", err)

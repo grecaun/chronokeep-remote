@@ -195,11 +195,11 @@ func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
 	if err != nil {
 		t.Fatalf("Unexpected error saving notification: %v", err)
 	}
-	output.keys[output.accounts[0].Email], err = database.GetAccountKeys(output.accounts[0].Email)
+	output.keys[output.accounts[0].Email], err = database.GetAccountKeys(output.accounts[0].Identifier)
 	if err != nil {
 		t.Fatalf("Unexptected error getting keys: %v", err)
 	}
-	output.keys[output.accounts[1].Email], err = database.GetAccountKeys(output.accounts[1].Email)
+	output.keys[output.accounts[1].Email], err = database.GetAccountKeys(output.accounts[1].Identifier)
 	if err != nil {
 		t.Fatalf("Unexptected error getting keys: %v", err)
 	}

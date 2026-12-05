@@ -78,6 +78,8 @@ type Accounts interface {
 	Verify(token string) (*Account, string, error)
 	// GetAccount looks up an account by email.
 	GetAccount(email string) (*Account, error)
+	// InactiveAccounts gives the ids of accounts whose keys remote should stop taking.
+	InactiveAccounts() ([]int64, error)
 }
 
 // AccountsAPI calls the accounts API's internal endpoints.
@@ -186,4 +188,26 @@ func (a *AccountsAPI) GetAccount(email string) (*Account, error) {
 		return nil, ErrNotFound
 	}
 	return nil, fmt.Errorf("accounts api answered get account with %v", status)
+}
+
+// InactiveAccounts asks the accounts API which accounts were deleted, were locked by an admin, or
+// can't use remote anymore, so their keys stop working here.
+func (a *AccountsAPI) InactiveAccounts() ([]int64, error) {
+	var response struct {
+		Accounts []int64 `json:"accounts"`
+	}
+	status, err := a.post(
+		"/accounts/inactive",
+		map[string]string{
+			"service": Service,
+		},
+		&response,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if http.StatusOK != status {
+		return nil, fmt.Errorf("accounts api answered inactive accounts with %v", status)
+	}
+	return response.Accounts, nil
 }

@@ -183,7 +183,7 @@ func TestGetKeys(t *testing.T) {
 		assert.Equal(t, http.StatusOK, response.Code)
 		var resp types.GetKeysResponse
 		if assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp)) {
-			keys, err := database.GetAccountKeys(variables.accounts[0].Email)
+			keys, err := database.GetAccountKeys(variables.accounts[0].Identifier)
 			if assert.NoError(t, err) {
 				assert.Equal(t, len(keys), len(resp.Keys))
 				for _, key := range keys {
@@ -222,7 +222,7 @@ func TestGetKeys(t *testing.T) {
 		assert.Equal(t, http.StatusOK, response.Code)
 		var resp types.GetKeysResponse
 		if assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp)) {
-			keys, err := database.GetAccountKeys(variables.accounts[1].Email)
+			keys, err := database.GetAccountKeys(variables.accounts[1].Identifier)
 			if assert.NoError(t, err) {
 				assert.Equal(t, len(keys), len(resp.Keys))
 				for _, key := range keys {

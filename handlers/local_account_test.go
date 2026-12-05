@@ -144,10 +144,10 @@ func TestLocalAccount(t *testing.T) {
 	account, err = localAccount(auth.Account{Identifier: 504, Name: "Someone Else", Email: gone.Email}, "free")
 	if assert.NoError(t, err) && assert.NotNil(t, account) {
 		assert.NotEqual(t, gone.Identifier, account.Identifier)
+		keys, err := database.GetAccountKeys(account.Identifier)
+		assert.NoError(t, err)
+		assert.Empty(t, keys, "the new account doesn't get the old one's keys")
 	}
-	keys, err := database.GetAccountKeys(gone.Email)
-	assert.NoError(t, err)
-	assert.Empty(t, keys, "the new account doesn't get the old one's keys")
 }
 
 func TestFindAccount(t *testing.T) {
@@ -228,7 +228,7 @@ func TestAddKeyForAccountNotSeenYet(t *testing.T) {
 	assert.Equal(t, http.StatusOK, add("newtimer@test.com").Code)
 	account, err := database.GetAccountByAuthID(700)
 	if assert.NoError(t, err) && assert.NotNil(t, account) {
-		keys, err := database.GetAccountKeys(account.Email)
+		keys, err := database.GetAccountKeys(account.Identifier)
 		assert.NoError(t, err)
 		assert.Len(t, keys, 1)
 	}

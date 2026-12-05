@@ -107,7 +107,7 @@ func TestGetReaders(t *testing.T) {
 		if assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp)) {
 			// There is only 1 api key with the type set to write for this account
 			assert.Equal(t, 1, len(resp.Readers))
-			keys, err := database.GetAccountKeys(variables.accounts[1].Email)
+			keys, err := database.GetAccountKeys(variables.accounts[1].Identifier)
 			if assert.NoError(t, err) {
 				// there should always be more keys than readers
 				for _, read := range resp.Readers {

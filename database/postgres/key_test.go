@@ -164,7 +164,7 @@ func TestGetAccountKeys(t *testing.T) {
 	keys[2].AccountIdentifier = account2.Identifier
 	keys[3].AccountIdentifier = account2.Identifier
 	keys[4].AccountIdentifier = account1.Identifier
-	k, err := db.GetAccountKeys(account1.Email)
+	k, err := db.GetAccountKeys(account1.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
@@ -173,14 +173,14 @@ func TestGetAccountKeys(t *testing.T) {
 	}
 	db.AddKey(keys[0])
 	db.AddKey(keys[2])
-	k, err = db.GetAccountKeys(account1.Email)
+	k, err = db.GetAccountKeys(account1.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
 	if len(k) != 1 {
 		t.Errorf("Expected %v keys found for account but found %v keys.", 1, len(k))
 	}
-	k, err = db.GetAccountKeys(account2.Email)
+	k, err = db.GetAccountKeys(account2.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
@@ -189,14 +189,14 @@ func TestGetAccountKeys(t *testing.T) {
 	}
 	db.AddKey(keys[1])
 	db.AddKey(keys[3])
-	k, err = db.GetAccountKeys(account1.Email)
+	k, err = db.GetAccountKeys(account1.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
 	if len(k) != 2 {
 		t.Errorf("Expected %v keys found for account but found %v keys.", 2, len(k))
 	}
-	k, err = db.GetAccountKeys(account2.Email)
+	k, err = db.GetAccountKeys(account2.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
@@ -429,7 +429,7 @@ func TestUpdateKey(t *testing.T) {
 
 func TestBadDatabaseKey(t *testing.T) {
 	db := badTestSetup(t)
-	_, err := db.GetAccountKeys("")
+	_, err := db.GetAccountKeys(0)
 	if err == nil {
 		t.Fatal("Expected error getting account keys.")
 	}
@@ -453,7 +453,7 @@ func TestBadDatabaseKey(t *testing.T) {
 
 func TestNoDatabaseKey(t *testing.T) {
 	db := Postgres{}
-	_, err := db.GetAccountKeys("")
+	_, err := db.GetAccountKeys(0)
 	if err == nil {
 		t.Fatal("Expected error getting account keys.")
 	}

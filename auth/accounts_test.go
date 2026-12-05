@@ -54,6 +54,9 @@ func testAccountsServer(t *testing.T) *httptest.Server {
 				w.WriteHeader(http.StatusUnauthorized)
 				json.NewEncoder(w).Encode(map[string]string{"message": "Unauthorized"})
 			}
+		case "/accounts/inactive":
+			assert.Equal(t, Service, request["service"])
+			json.NewEncoder(w).Encode(map[string]interface{}{"accounts": []int64{3, 9}})
 		case "/account":
 			if "test@test.com" == request["email"] {
 				json.NewEncoder(w).Encode(map[string]interface{}{"account": account})
@@ -120,4 +123,21 @@ func TestServiceType(t *testing.T) {
 	assert.Equal(t, "", none.ServiceType())
 	results := Account{Type: "user", Access: map[string]string{"results": "paid"}}
 	assert.Equal(t, "", results.ServiceType())
+}
+
+func TestAccountsAPIInactiveAccounts(t *testing.T) {
+	server := testAccountsServer(t)
+	defer server.Close()
+	api := NewAccountsAPI(server.URL, "internal-key-for-tests-1234")
+
+	ids, err := api.InactiveAccounts()
+	if assert.NoError(t, err) {
+		assert.Equal(t, []int64{3, 9}, ids)
+	}
+	wrong := NewAccountsAPI(server.URL, "wrong-internal-key-12345")
+	_, err = wrong.InactiveAccounts()
+	assert.ErrorIs(t, err, ErrInternalKey)
+	server.Close()
+	_, err = api.InactiveAccounts()
+	assert.Error(t, err)
 }

@@ -61,7 +61,7 @@ type Database interface {
 	DeleteReaderReadsBefore(account int64, reader_name string, to int64) (int64, error)
 	DeleteReaderReadsBetween(account int64, reader_name string) (int64, error)
 	// Key Functions
-	GetAccountKeys(email string) ([]types.Key, error)
+	GetAccountKeys(account int64) ([]types.Key, error)
 	GetAccountKeysByKey(key string) ([]types.Key, error)
 	GetKey(key string) (*types.Key, error)
 	AddKey(key types.Key) (*types.Key, error)

@@ -103,11 +103,18 @@ A row is only ever matched to the account it belongs to. The accounts API decide
 so when an account has an email another row here still has, deleted or not, that row gives it up for
 a placeholder (`released-<id>@accounts.invalid`). A row tied to an account gets that account's email
 back the next time it's seen. Looking an account up by email asks the accounts API who has the email,
-rather than trusting a row here that might still have it.
+rather than trusting a row here that might still have it. Keys point at the row's id, not its email,
+so an account keeps its keys when it changes its email in the accounts API.
+
+API keys aren't checked with the accounts API on each request. Instead remote asks the accounts API's
+internal `/accounts/inactive` when it starts and every minute after, and a key whose account was
+deleted, was locked by an admin, or can't use remote anymore is treated as not found. If the accounts
+API can't be reached, the last list it gave stays in use.
 
 If the accounts API turns down `INTERNAL_KEY`, remote logs it as an error rather than treating it as
 a bad token. Account and key routes answer 401 while the accounts API can't be reached; API keys
-keep working, so readers can still send reads and heartbeats.
+keep working, so readers can still send reads and heartbeats, apart from those of accounts it said
+were inactive before it went down.
 
 The old password and token columns are left in the account table, since the accounts API's
 `-import` reads passwords from them.
