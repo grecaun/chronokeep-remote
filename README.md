@@ -99,9 +99,11 @@ API keep their keys, and from then on its name, email and type are copied from t
 each request. An account the accounts API has that remote hasn't seen yet is added when it first
 logs in, or when an admin looks it up or adds a key for it.
 
-A row is only ever matched to the account it belongs to. If an email moves to another account, the
-row that had it is given its account's current email (or a placeholder if that account is gone), and a
-deleted row is only brought back for the account it was deleted from.
+A row is only ever matched to the account it belongs to. The accounts API decides who has an email,
+so when an account has an email another row here still has, deleted or not, that row gives it up for
+a placeholder (`released-<id>@accounts.invalid`). A row tied to an account gets that account's email
+back the next time it's seen. Looking an account up by email asks the accounts API who has the email,
+rather than trusting a row here that might still have it.
 
 If the accounts API turns down `INTERNAL_KEY`, remote logs it as an error rather than treating it as
 a bad token. Account and key routes answer 401 while the accounts API can't be reached; API keys

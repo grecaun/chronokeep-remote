@@ -19,6 +19,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package sqlite
 
 import (
+	"strings"
+	"fmt"
 	"chronokeep/remote/types"
 	"testing"
 	"time"
@@ -739,5 +741,44 @@ func TestAccountAuthIdentifier(t *testing.T) {
 	_, err = none.GetAccountByAuthID(77)
 	if err == nil {
 		t.Error("Expected error getting account by accounts API id without a database.")
+	}
+}
+
+func TestReleaseEmail(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	setupAccountTests()
+	kept, err := db.AddAccount(accounts[0])
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	deleted, err := db.AddAccount(accounts[1])
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	db.DeleteAccount(deleted.Identifier)
+	// Only the account that's kept still has its email afterwards.
+	err = db.ReleaseEmail(strings.ToUpper(kept.Email), kept.Identifier)
+	if err != nil {
+		t.Fatalf("Error releasing email: %v", err)
+	}
+	found, err := db.GetAccountByID(kept.Identifier)
+	if err != nil || found == nil || found.Email != kept.Email {
+		t.Errorf("Expected %v to keep its email, found %+v (%v).", kept.Email, found, err)
+	}
+	err = db.ReleaseEmail(deleted.Email, 0)
+	if err != nil {
+		t.Fatalf("Error releasing email: %v", err)
+	}
+	gone, err := db.GetDeletedAccount(deleted.Email)
+	if err != nil || gone != nil {
+		t.Errorf("Expected nobody to have %v, found %+v (%v).", deleted.Email, gone, err)
+	}
+	released, err := db.GetDeletedAccount(fmt.Sprintf("released-%v@accounts.invalid", deleted.Identifier))
+	if err != nil || released == nil || released.Identifier != deleted.Identifier {
+		t.Errorf("Expected the deleted account to have the released email, found %+v (%v).", released, err)
 	}
 }

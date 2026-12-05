@@ -253,29 +253,23 @@ func (s *SQLite) ResurrectAccount(email string) error {
 	return nil
 }
 
-// ChangeAccountEmail changes the email of an account by its id, whether it's deleted or not.
-func (s *SQLite) ChangeAccountEmail(id int64, email string) error {
+// ReleaseEmail gives every account but keep, deleted or not, that has the email (in any case)
+// released-<id>@accounts.invalid instead, which nobody can have since .invalid never exists.
+func (s *SQLite) ReleaseEmail(email string, keep int64) error {
 	db, err := s.GetDB()
 	if err != nil {
 		return err
 	}
 	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancelfunc()
-	res, err := db.ExecContext(
+	_, err = db.ExecContext(
 		ctx,
-		"UPDATE account SET account_email=? WHERE account_id=?;",
+		"UPDATE account SET account_email='released-' || account_id || '@accounts.invalid' WHERE LOWER(account_email)=LOWER(?) AND account_id<>?;",
 		email,
-		id,
+		keep,
 	)
 	if err != nil {
-		return fmt.Errorf("error changing account email: %v", err)
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("error checking rows affected on changing account email: %v", err)
-	}
-	if rows != 1 {
-		return fmt.Errorf("error changing account email, rows affected: %v", rows)
+		return fmt.Errorf("error releasing account email: %v", err)
 	}
 	return nil
 }

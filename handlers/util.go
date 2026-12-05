@@ -22,7 +22,6 @@ import (
 	"chronokeep/remote/auth"
 	"chronokeep/remote/types"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -83,8 +82,12 @@ func verifyToken(r *http.Request) (*types.Account, error) {
 // localAccount returns the account remote keeps for an account in the accounts API, making it
 // the first time it's seen. An account that was here before logging in moved to the accounts API
 // is found by its email and tied to its accounts API id. Its name, email and type are kept the same
-// as the accounts API's. A row tied to another accounts API account, or deleted before the accounts
-// API, never goes to this one: if it has this account's email, the email is moved off it instead.
+// as the accounts API's.
+//
+// The accounts API decides who has an email, so no other row keeps this account's email: a row tied
+// to another accounts API account, or one deleted here, gives it up for one nobody can have. A row
+// tied to an account is found by its id, so it gets its email back the next time that account is
+// seen.
 func localAccount(authAccount auth.Account, accessType string) (*types.Account, error) {
 	account, err := database.GetAccountByAuthID(authAccount.Identifier)
 	if err != nil {
@@ -95,13 +98,9 @@ func localAccount(authAccount auth.Account, accessType string) (*types.Account, 
 		if err != nil {
 			return nil, err
 		}
+		// A row tied to another accounts API account isn't this one's, even with its email. That
+		// account has changed its email or been deleted.
 		if account != nil && account.AuthIdentifier != 0 {
-			// The email belongs to this account now, so the account that had it has changed its
-			// email or been deleted.
-			err = releaseEmail(*account)
-			if err != nil {
-				return nil, err
-			}
 			account = nil
 		}
 	}
@@ -110,23 +109,30 @@ func localAccount(authAccount auth.Account, accessType string) (*types.Account, 
 		if err != nil {
 			return nil, err
 		}
+		// An account deleted here comes back if it's the same accounts API account.
 		if deleted != nil && deleted.AuthIdentifier == authAccount.Identifier {
-			// An account deleted here comes back if the accounts API still has it.
+			err = database.ReleaseEmail(authAccount.Email, deleted.Identifier)
+			if err != nil {
+				return nil, err
+			}
 			err = database.ResurrectAccount(authAccount.Email)
 			if err != nil {
 				return nil, err
 			}
-			account, err = database.GetAccount(authAccount.Email)
+			account, err = database.GetAccountByID(deleted.Identifier)
 			if err != nil {
 				return nil, err
 			}
-		} else if deleted != nil {
-			// Someone else's deleted account keeps what it had, but not the email, so a new account
-			// with that email starts out empty.
-			err = database.ChangeAccountEmail(deleted.Identifier, releasedEmail(deleted.Identifier))
-			if err != nil {
-				return nil, err
-			}
+		}
+	}
+	if account == nil || account.Email != authAccount.Email {
+		var keep int64
+		if account != nil {
+			keep = account.Identifier
+		}
+		err = database.ReleaseEmail(authAccount.Email, keep)
+		if err != nil {
+			return nil, err
 		}
 	}
 	updated := types.Account{
@@ -148,39 +154,11 @@ func localAccount(authAccount auth.Account, accessType string) (*types.Account, 
 	return &updated, nil
 }
 
-// releasedEmail is the email a row gets when the one it had belongs to someone else now. Nobody can
-// have it, since the .invalid domain never exists.
-func releasedEmail(id int64) string {
-	return fmt.Sprintf("released-%v@accounts.invalid", id)
-}
-
-// releaseEmail moves the email off the row remote keeps for another accounts API account, to that
-// account's email now, or if the accounts API no longer has it, to one nobody can have.
-func releaseEmail(account types.Account) error {
-	owner, err := accountsAPI.GetAccountByID(account.AuthIdentifier)
-	if errors.Is(err, auth.ErrNotFound) {
-		return database.ChangeAccountEmail(account.Identifier, releasedEmail(account.Identifier))
-	}
-	if err != nil {
-		return err
-	}
-	if strings.EqualFold(owner.Email, account.Email) {
-		return fmt.Errorf("email %v belongs to another accounts api account", account.Email)
-	}
-	return database.ChangeAccountEmail(account.Identifier, owner.Email)
-}
-
-// findAccount finds the account remote keeps for an email. If remote hasn't seen it yet it asks
-// the accounts API, and makes one if the account can use remote. It returns nil if there's no
-// such account.
+// findAccount finds the account remote keeps for an email, making it if remote hasn't seen it yet. It asks
+// the accounts API who has the email, since a row here can still have the email of an account
+// that's changed it or been deleted. It returns nil if there's no such account, or it can't use
+// remote.
 func findAccount(email string) (*types.Account, error) {
-	account, err := database.GetAccount(email)
-	if err != nil {
-		return nil, err
-	}
-	if account != nil {
-		return account, nil
-	}
 	authAccount, err := accountsAPI.GetAccount(email)
 	if errors.Is(err, auth.ErrNotFound) {
 		return nil, nil

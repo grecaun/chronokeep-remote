@@ -48,8 +48,9 @@ type Database interface {
 	AddAccount(account types.Account) (*types.Account, error)
 	DeleteAccount(id int64) error
 	ResurrectAccount(email string) error
-	// ChangeAccountEmail changes the email of an account, deleted or not, by its id.
-	ChangeAccountEmail(id int64, email string) error
+	// ReleaseEmail gives every account but keep, deleted or not, that has the email (in any case)
+	// one nobody can have instead.
+	ReleaseEmail(email string, keep int64) error
 	GetDeletedAccount(email string) (*types.Account, error)
 	UpdateAccount(account types.Account) error
 	// Read Functions

@@ -22,6 +22,7 @@ import (
 	"chronokeep/remote/auth"
 	"chronokeep/remote/types"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -30,6 +31,45 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
 )
+
+// releasedEmail is the email a row gets when another account has the one it had.
+func releasedEmail(id int64) string {
+	return fmt.Sprintf("released-%v@accounts.invalid", id)
+}
+
+func TestEmailMovesOntoAnOldRow(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	stale := variables.accounts[1]
+	mover := variables.accounts[2]
+	_, err := localAccount(auth.Account{Identifier: 800, Name: stale.Name, Email: stale.Email}, stale.Type)
+	assert.NoError(t, err)
+	_, err = localAccount(auth.Account{Identifier: 801, Name: mover.Name, Email: mover.Email}, mover.Type)
+	assert.NoError(t, err)
+
+	t.Log("Once the first account is gone, another can change to its email.")
+	fake().gone[800] = true
+	account, err := localAccount(auth.Account{Identifier: 801, Name: mover.Name, Email: stale.Email}, mover.Type)
+	if assert.NoError(t, err) && assert.NotNil(t, account) {
+		assert.Equal(t, mover.Identifier, account.Identifier)
+		assert.Equal(t, stale.Email, account.Email)
+	}
+	old, err := database.GetAccountByID(stale.Identifier)
+	if assert.NoError(t, err) && assert.NotNil(t, old) {
+		assert.Equal(t, releasedEmail(stale.Identifier), old.Email)
+	}
+
+	t.Log("Looking up an email finds who has it in the accounts API, not an old row that still has it.")
+	taken := variables.accounts[0]
+	_, err = localAccount(auth.Account{Identifier: 802, Name: taken.Name, Email: taken.Email}, taken.Type)
+	assert.NoError(t, err)
+	fake().only[strings.ToUpper(taken.Email)] = auth.Account{Identifier: 803, Name: "New Owner", Email: taken.Email, Type: "user", Access: map[string]string{auth.Service: "free"}}
+	found, err := findAccount(taken.Email)
+	if assert.NoError(t, err) && assert.NotNil(t, found) {
+		assert.NotEqual(t, taken.Identifier, found.Identifier)
+		assert.Equal(t, int64(803), found.AuthIdentifier)
+	}
+}
 
 func TestLocalAccount(t *testing.T) {
 	variables, finalize := setupTests(t)
@@ -71,11 +111,21 @@ func TestLocalAccount(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, accounts, len(variables.accounts)+1)
 
-	t.Log("An email that another accounts API account still has is refused.")
-	fake().only["brandnew@test.com"] = auth.Account{Identifier: 501, Name: "Brand New", Email: "brandnew@test.com"}
-	_, err = localAccount(auth.Account{Identifier: 502, Name: "Imposter", Email: "brandnew@test.com"}, "free")
-	assert.Error(t, err)
-	delete(fake().only, "brandnew@test.com")
+	t.Log("The accounts API decides who has an email, so a row that had it gives it up.")
+	account, err = localAccount(auth.Account{Identifier: 502, Name: "New Owner", Email: "brandnew@test.com"}, "free")
+	if assert.NoError(t, err) && assert.NotNil(t, account) {
+		assert.Equal(t, int64(502), account.AuthIdentifier)
+	}
+	released, err := database.GetAccountByAuthID(501)
+	if assert.NoError(t, err) && assert.NotNil(t, released) {
+		assert.Equal(t, releasedEmail(released.Identifier), released.Email)
+		t.Log("It gets its account's email back the next time that account is seen.")
+		account, err = localAccount(auth.Account{Identifier: 501, Name: "Brand New", Email: "renamed@test.com"}, "free")
+		if assert.NoError(t, err) && assert.NotNil(t, account) {
+			assert.Equal(t, released.Identifier, account.Identifier)
+			assert.Equal(t, "renamed@test.com", account.Email)
+		}
+	}
 
 	t.Log("An account tied here and deleted here comes back for the same accounts API account.")
 	deleted := variables.accounts[2]
