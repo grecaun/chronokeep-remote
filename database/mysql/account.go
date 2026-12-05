@@ -39,7 +39,7 @@ func (m *MySQL) getAccountInternal(email, key *string, id, authID *int64) (*type
 		res, err = db.QueryContext(
 			ctx,
 			"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account WHERE account_deleted=FALSE "+
-				"AND account_email=?;",
+				"AND LOWER(account_email)=LOWER(?);",
 			email,
 		)
 	} else if key != nil {
@@ -237,7 +237,7 @@ func (m *MySQL) ResurrectAccount(email string) error {
 	defer cancelfunc()
 	res, err := db.ExecContext(
 		ctx,
-		"UPDATE account SET account_deleted=FALSE WHERE account_email=?",
+		"UPDATE account SET account_deleted=FALSE WHERE LOWER(account_email)=LOWER(?)",
 		email,
 	)
 	if err != nil {
@@ -253,6 +253,33 @@ func (m *MySQL) ResurrectAccount(email string) error {
 	return nil
 }
 
+// ChangeAccountEmail changes the email of an account by its id, whether it's deleted or not.
+func (m *MySQL) ChangeAccountEmail(id int64, email string) error {
+	db, err := m.GetDB()
+	if err != nil {
+		return err
+	}
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancelfunc()
+	res, err := db.ExecContext(
+		ctx,
+		"UPDATE account SET account_email=? WHERE account_id=?;",
+		email,
+		id,
+	)
+	if err != nil {
+		return fmt.Errorf("error changing account email: %v", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("error checking rows affected on changing account email: %v", err)
+	}
+	if rows != 1 {
+		return fmt.Errorf("error changing account email, rows affected: %v", rows)
+	}
+	return nil
+}
+
 // GetDeletedAccount Returns a deleted account.
 func (m *MySQL) GetDeletedAccount(email string) (*types.Account, error) {
 	db, err := m.GetDB()
@@ -263,7 +290,7 @@ func (m *MySQL) GetDeletedAccount(email string) (*types.Account, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT account_id, account_name, account_email, account_type FROM account WHERE account_deleted=TRUE AND account_email=?;",
+		"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account WHERE account_deleted=TRUE AND LOWER(account_email)=LOWER(?);",
 		email,
 	)
 	if err != nil {
@@ -277,6 +304,7 @@ func (m *MySQL) GetDeletedAccount(email string) (*types.Account, error) {
 			&outAccount.Name,
 			&outAccount.Email,
 			&outAccount.Type,
+			&outAccount.AuthIdentifier,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting account information: %v", err)

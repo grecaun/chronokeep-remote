@@ -36,6 +36,8 @@ type fakeAccounts struct {
 	locked map[string]bool
 	// only holds accounts the accounts API has that remote hasn't seen yet.
 	only map[string]auth.Account
+	// gone holds the ids of accounts the accounts API no longer has.
+	gone map[int64]bool
 	next int
 }
 
@@ -44,6 +46,7 @@ func newFakeAccounts() *fakeAccounts {
 		tokens: make(map[string]string),
 		locked: make(map[string]bool),
 		only:   make(map[string]auth.Account),
+		gone:   make(map[int64]bool),
 	}
 }
 
@@ -85,6 +88,37 @@ func (f *fakeAccounts) GetAccount(email string) (*auth.Account, error) {
 		return nil, auth.ErrNotFound
 	}
 	return &account, nil
+}
+
+// GetAccountByID finds an account the way GetAccount does, by the id the fake gives it: 1000 more
+// than the account remote keeps for it, or the id it was added with.
+func (f *fakeAccounts) GetAccountByID(id int64) (*auth.Account, error) {
+	f.lock.Lock()
+	gone := f.gone[id]
+	for _, account := range f.only {
+		if account.Identifier == id && !gone {
+			f.lock.Unlock()
+			return &account, nil
+		}
+	}
+	f.lock.Unlock()
+	if gone || id <= 1000 {
+		return nil, auth.ErrNotFound
+	}
+	account, err := database.GetAccountByID(id - 1000)
+	if err != nil {
+		return nil, err
+	}
+	if account == nil {
+		return nil, auth.ErrNotFound
+	}
+	return &auth.Account{
+		Identifier: id,
+		Name:       account.Name,
+		Email:      account.Email,
+		Type:       "user",
+		Access:     map[string]string{auth.Service: account.Type},
+	}, nil
 }
 
 // fake returns the fake accounts API the tests are using.

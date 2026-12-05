@@ -40,7 +40,7 @@ func (p *Postgres) getAccountInternal(email, key *string, id, authID *int64) (*t
 		res, err = db.Query(
 			ctx,
 			"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account WHERE account_deleted=FALSE "+
-				"AND account_email=$1;",
+				"AND LOWER(account_email)=LOWER($1);",
 			email,
 		)
 	} else if key != nil {
@@ -218,7 +218,7 @@ func (p *Postgres) ResurrectAccount(email string) error {
 	defer cancelfunc()
 	res, err := db.Exec(
 		ctx,
-		"UPDATE account SET account_deleted=FALSE WHERE account_email=$1",
+		"UPDATE account SET account_deleted=FALSE WHERE LOWER(account_email)=LOWER($1)",
 		email,
 	)
 	if err != nil {
@@ -226,6 +226,29 @@ func (p *Postgres) ResurrectAccount(email string) error {
 	}
 	if res.RowsAffected() != 1 {
 		return fmt.Errorf("error resurrecting account, rows affected: %v", res.RowsAffected())
+	}
+	return nil
+}
+
+// ChangeAccountEmail changes the email of an account by its id, whether it's deleted or not.
+func (p *Postgres) ChangeAccountEmail(id int64, email string) error {
+	db, err := p.GetDB()
+	if err != nil {
+		return err
+	}
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancelfunc()
+	res, err := db.Exec(
+		ctx,
+		"UPDATE account SET account_email=$1 WHERE account_id=$2;",
+		email,
+		id,
+	)
+	if err != nil {
+		return fmt.Errorf("error changing account email: %v", err)
+	}
+	if res.RowsAffected() != 1 {
+		return fmt.Errorf("error changing account email, rows affected: %v", res.RowsAffected())
 	}
 	return nil
 }
@@ -240,7 +263,7 @@ func (p *Postgres) GetDeletedAccount(email string) (*types.Account, error) {
 	defer cancelfunc()
 	res, err := db.Query(
 		ctx,
-		"SELECT account_id, account_name, account_email, account_type FROM account WHERE account_deleted=TRUE AND account_email=$1;",
+		"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account WHERE account_deleted=TRUE AND LOWER(account_email)=LOWER($1);",
 		email,
 	)
 	if err != nil {
@@ -254,6 +277,7 @@ func (p *Postgres) GetDeletedAccount(email string) (*types.Account, error) {
 			&outAccount.Name,
 			&outAccount.Email,
 			&outAccount.Type,
+			&outAccount.AuthIdentifier,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting account information: %v", err)

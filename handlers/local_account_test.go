@@ -71,18 +71,33 @@ func TestLocalAccount(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, accounts, len(variables.accounts)+1)
 
-	t.Log("An email that's already tied to another accounts API account is refused.")
+	t.Log("An email that another accounts API account still has is refused.")
+	fake().only["brandnew@test.com"] = auth.Account{Identifier: 501, Name: "Brand New", Email: "brandnew@test.com"}
 	_, err = localAccount(auth.Account{Identifier: 502, Name: "Imposter", Email: "brandnew@test.com"}, "free")
 	assert.Error(t, err)
+	delete(fake().only, "brandnew@test.com")
 
-	t.Log("An account deleted here comes back.")
+	t.Log("An account tied here and deleted here comes back for the same accounts API account.")
 	deleted := variables.accounts[2]
+	_, err = localAccount(auth.Account{Identifier: 503, Name: deleted.Name, Email: deleted.Email}, deleted.Type)
+	assert.NoError(t, err)
 	assert.NoError(t, database.DeleteAccount(deleted.Identifier))
 	account, err = localAccount(auth.Account{Identifier: 503, Name: deleted.Name, Email: deleted.Email}, deleted.Type)
 	if assert.NoError(t, err) && assert.NotNil(t, account) {
 		assert.Equal(t, deleted.Identifier, account.Identifier)
 		assert.Equal(t, int64(503), account.AuthIdentifier)
 	}
+
+	t.Log("An account deleted before the accounts API doesn't come back for a new account with its email.")
+	gone := variables.accounts[0]
+	assert.NoError(t, database.DeleteAccount(gone.Identifier))
+	account, err = localAccount(auth.Account{Identifier: 504, Name: "Someone Else", Email: gone.Email}, "free")
+	if assert.NoError(t, err) && assert.NotNil(t, account) {
+		assert.NotEqual(t, gone.Identifier, account.Identifier)
+	}
+	keys, err := database.GetAccountKeys(gone.Email)
+	assert.NoError(t, err)
+	assert.Empty(t, keys, "the new account doesn't get the old one's keys")
 }
 
 func TestFindAccount(t *testing.T) {

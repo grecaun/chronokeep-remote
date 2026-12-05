@@ -80,6 +80,10 @@ archives the previous month's logs), copied to `/chronokeep/remote/` as they are
 nginx site, and an example of the `run.sh` it starts, with
 placeholders for its secrets, since the real one is never committed.
 
+The API serves plain HTTP on `PORT` (8112 on the server) behind nginx, so the firewall has to keep
+that port closed, leaving nginx as the only way in. Otherwise tokens and keys could be sent to it
+unencrypted.
+
 ## Security
 
 ### Accounts
@@ -94,6 +98,10 @@ account is seen it's matched to the row with the same email, so accounts from be
 API keep their keys, and from then on its name, email and type are copied from the accounts API on
 each request. An account the accounts API has that remote hasn't seen yet is added when it first
 logs in, or when an admin looks it up or adds a key for it.
+
+A row is only ever matched to the account it belongs to. If an email moves to another account, the
+row that had it is given its account's current email (or a placeholder if that account is gone), and a
+deleted row is only brought back for the account it was deleted from.
 
 If the accounts API turns down `INTERNAL_KEY`, remote logs it as an error rather than treating it as
 a bad token. Account and key routes answer 401 while the accounts API can't be reached; API keys
