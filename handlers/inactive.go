@@ -85,6 +85,21 @@ func getKeyAndAccount(key string) (*types.MultiKey, error) {
 	if err != nil || mkey == nil || mkey.Account == nil {
 		return mkey, err
 	}
+	// An account that isn't tied to the accounts API yet, because it hasn't logged in since logins
+	// moved there, is looked up there and tied to it, so its keys stop working once it's deleted,
+	// locked or can't use remote anymore. If the accounts API can't be reached, its keys keep working
+	// until it can.
+	if mkey.Account.AuthIdentifier == 0 {
+		found, err := findAccount(mkey.Account.Email)
+		if err != nil {
+			log.Errorf("Unable to check %v with the accounts API: %v", mkey.Account.Email, err)
+		} else if found == nil || found.Identifier != mkey.Account.Identifier {
+			// nobody has its email now, or it's another account's
+			return nil, nil
+		} else {
+			mkey.Account = found
+		}
+	}
 	if accountInactive(*mkey.Account) {
 		return nil, nil
 	}

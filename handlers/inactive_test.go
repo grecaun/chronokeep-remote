@@ -71,4 +71,32 @@ func TestInactiveAccountKeys(t *testing.T) {
 	f.lock.Unlock()
 	assert.NoError(t, refreshInactiveAccounts())
 	assert.Equal(t, http.StatusOK, get(key))
+
+	t.Log("A key of an account not tied to the accounts API yet is looked up there and tied to it.")
+	var untied string
+	var account int64
+	for _, name := range []string{"write", "write2", "delete", "delete2", "delete3"} {
+		found, err := database.GetKeyAndAccount(variables.knownValues[name])
+		if err == nil && found != nil && found.Account != nil && found.Account.AuthIdentifier == 0 && found.Account.Identifier != owner.Identifier {
+			untied = variables.knownValues[name]
+			account = found.Account.Identifier
+			break
+		}
+	}
+	if !assert.NotEqual(t, "", untied, "no key of an untied account") {
+		t.FailNow()
+	}
+	// the fake accounts API gives an untied account the id 1000 more than its own
+	f.lock.Lock()
+	f.gone[1000+account] = true
+	f.lock.Unlock()
+	assert.Equal(t, http.StatusUnauthorized, get(untied))
+	f.lock.Lock()
+	f.gone[1000+account] = false
+	f.lock.Unlock()
+	assert.Equal(t, http.StatusOK, get(untied))
+	tied, err := database.GetKeyAndAccount(untied)
+	if assert.NoError(t, err) && assert.NotNil(t, tied) {
+		assert.Equal(t, 1000+account, tied.Account.AuthIdentifier)
+	}
 }
