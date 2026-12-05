@@ -145,10 +145,15 @@ func (h Handler) DeleteReads(c *echo.Context) error {
 	if mkey.Key.Type != "delete" {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("attempt to delete with read/write key"))
 	}
-	// delete reads
+	if request.Start != nil && request.End != nil && *request.End < *request.Start {
+		return getAPIError(c, http.StatusBadRequest, "End Before Start", errors.New("end is before start"))
+	}
+	// delete reads between start and end, up to end, from start on, or all of them
 	var count int64
 	if request.Start != nil && request.End != nil {
 		count, err = database.DeleteReaderReads(mkey.Account.Identifier, request.ReaderName, *request.Start, *request.End)
+	} else if request.Start != nil {
+		count, err = database.DeleteReaderReadsAfter(mkey.Account.Identifier, request.ReaderName, *request.Start)
 	} else if request.End != nil {
 		count, err = database.DeleteReaderReadsBefore(mkey.Account.Identifier, request.ReaderName, *request.End)
 	} else {

@@ -775,6 +775,32 @@ func TestDeleteReads(t *testing.T) {
 			}
 		}
 	}
+	// Test start value only
+	t.Log("Test start value only.")
+	start = 5000
+	body, err = json.Marshal(types.DeleteReadsRequest{
+		ReaderName: "reader2",
+		Start:      &start,
+	})
+	if err != nil {
+		t.Fatalf("Error encoding request body into json object: %v", err)
+	}
+	request = httptest.NewRequest(http.MethodDelete, "/reads/delete", strings.NewReader(string(body)))
+	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["delete3"])
+	response = httptest.NewRecorder()
+	c = e.NewContext(request, response)
+	if assert.NoError(t, h.DeleteReads(c)) {
+		assert.Equal(t, http.StatusOK, response.Code)
+		nr, err := database.GetReads(variables.accounts[0].Identifier, "reader2", 0, 10000)
+		if assert.NoError(t, err) {
+			// the reads before start are kept
+			assert.NotEmpty(t, nr)
+			for _, r := range nr {
+				assert.True(t, r.Seconds < start)
+			}
+		}
+	}
 	t.Log("Testing invalid end time.")
 	start = 1000
 	end = 175
@@ -792,7 +818,7 @@ func TestDeleteReads(t *testing.T) {
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.DeleteReads(c)) {
-		assert.Equal(t, http.StatusInternalServerError, response.Code)
+		assert.Equal(t, http.StatusBadRequest, response.Code)
 	}
 }
 

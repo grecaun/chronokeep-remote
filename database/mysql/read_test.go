@@ -414,6 +414,34 @@ func TestDeleteReaderReadsBefore(t *testing.T) {
 	assert.Equal(t, len(reads), len(res))
 }
 
+func TestDeleteReaderReadsAfter(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	setupReadsTests()
+	account1, _ := db.AddAccount(accounts[0])
+	keys[0].AccountIdentifier = account1.Identifier
+	keys[1].AccountIdentifier = account1.Identifier
+	db.AddKey(keys[0])
+	db.AddKey(keys[1])
+	db.AddReads(keys[1].Value, reads)
+	db.AddReads(keys[0].Value, reads)
+	count, err := db.DeleteReaderReadsAfter(keys[0].AccountIdentifier, keys[0].Name, now+35)
+	if assert.NoError(t, err) {
+		res, _ := db.GetReads(keys[0].AccountIdentifier, keys[0].Name, now, now+1000)
+		assert.Equal(t, int64(len(reads)-len(res)), count)
+		assert.NotEmpty(t, res)
+		for _, r := range res {
+			assert.True(t, r.Seconds < now+35)
+		}
+	}
+	// the other reader keeps all of its reads
+	res, _ := db.GetReads(keys[1].AccountIdentifier, keys[1].Name, now, now+1000)
+	assert.Equal(t, len(reads), len(res))
+}
+
 func TestDeleteReaderReadsBetween(t *testing.T) {
 	db, finalize, err := setupTests(t)
 	if err != nil {

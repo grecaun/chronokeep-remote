@@ -217,6 +217,32 @@ func (m *MySQL) DeleteReaderReadsBefore(account int64, reader_name string, to in
 	return rows, nil
 }
 
+// DeleteReaderReadsAfter deletes a reader's reads from the given time on.
+func (m *MySQL) DeleteReaderReadsAfter(account int64, reader_name string, from int64) (int64, error) {
+	db, err := m.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancelfunc()
+	res, err := db.ExecContext(
+		ctx,
+		"DELETE r FROM a_read r WHERE r.seconds>=? AND EXISTS (SELECT * FROM api_key a WHERE "+
+			"r.key_value=a.key_value AND a.account_id=? AND LOWER(a.key_name)=LOWER(?));",
+		from,
+		account,
+		reader_name,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("unable to delete reads: %v", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("unable to determine rows affected by delete: %v", err)
+	}
+	return rows, nil
+}
+
 func (m *MySQL) DeleteReaderReadsBetween(account int64, reader_name string) (int64, error) {
 	db, err := m.GetDB()
 	if err != nil {
