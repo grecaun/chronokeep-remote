@@ -269,6 +269,23 @@ func TestGetKeys(t *testing.T) {
 	if assert.NoError(t, h.GetKeys(c)) {
 		assert.Equal(t, http.StatusUnauthorized, response.Code)
 	}
+	// test own email in other case -- non-admin -- valid
+	t.Log("Testing own email in other case -- non-admin -- valid.")
+	upper := strings.ToUpper(variables.accounts[2].Email)
+	body, err = json.Marshal(types.GetKeysRequest{
+		Email: &upper,
+	})
+	if err != nil {
+		t.Fatalf("Error encoding request into json object: %v", err)
+	}
+	request = httptest.NewRequest(http.MethodPost, "/r/key", strings.NewReader(string(body)))
+	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+*token)
+	response = httptest.NewRecorder()
+	c = e.NewContext(request, response)
+	if assert.NoError(t, h.GetKeys(c)) {
+		assert.Equal(t, http.StatusOK, response.Code)
+	}
 	// test unknown account
 	t.Log("Testing unknown email.")
 	token, _, err = createTokens(variables.accounts[0].Email)
