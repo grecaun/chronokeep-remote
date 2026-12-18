@@ -48,6 +48,9 @@ func (s *SQLite) GetDatabase(inCfg *util.Config) (*sql.DB, error) {
 	if inCfg == nil {
 		return nil, fmt.Errorf("no valid config supplied")
 	}
+	if inCfg.DBName == "" {
+		return nil, fmt.Errorf("no database name supplied")
+	}
 
 	s.config = inCfg
 
