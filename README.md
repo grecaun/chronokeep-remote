@@ -26,8 +26,11 @@ Each reader's latest heartbeat is kept. As well as the time and reader, a heartb
 - `temperature`: the device's temperature in °C (-100 to 200). A heartbeat without one clears the stored value.
 - `stopping`: why the device is stopping (`shutdown`, `restart`, `update` or `quit`, up to 20 characters), sent
   with its last heartbeat. The next normal heartbeat clears it.
+- `current_ma`: the current the device draws from its battery, in milliamps (-100000 to 100000), from Portals with a
+  current sensor.
+- `battery_percent`: the battery level the device works out (0 to 100). Portal leaves it out while charging.
 
-`GET /heartbeats` leaves either field out when there isn't one.
+A heartbeat without one of these clears the stored value. `GET /heartbeats` leaves a field out when there isn't one.
 
 Notifications can be `SHUTTING_DOWN`, `RESTARTING`, `HIGH_TEMP`, `MAX_TEMP`, `BATTERY_LOW` or
 `BATTERY_CRITICAL`. Any other type is rejected, including the old `UPS_` types. Notifications already saved

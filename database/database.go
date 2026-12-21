@@ -29,7 +29,7 @@ const (
 	MaxOpenConnections    = 20
 	MaxIdleConnections    = 20
 	MaxConnectionLifetime = time.Minute * 5
-	CurrentVersion        = 8
+	CurrentVersion        = 9
 	// HeartbeatMaxAge is how far back GetHeartbeats looks when listing every reader's latest heartbeat.
 	// It doesn't apply when a single reader is asked for by name.
 	HeartbeatMaxAge = time.Hour * 24

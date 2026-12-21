@@ -44,6 +44,11 @@ type Heartbeat struct {
 	// Stopping is why the device is about to stop sending heartbeats ("shutdown", "restart", "update" or
 	// "quit"), sent only with its last one. Other values are kept as they are, so newer devices aren't refused.
 	Stopping string `json:"stopping,omitempty" validate:"max=20"`
+	// CurrentMa is the current the device draws from its battery in milliamps, or nil when it has no current sensor.
+	CurrentMa *int `json:"current_ma,omitempty" validate:"omitempty,min=-100000,max=100000"`
+	// BatteryPercent is the battery level the device works out (0 to 100), or nil when it doesn't send one, such as
+	// while it's charging.
+	BatteryPercent *int `json:"battery_percent,omitempty" validate:"omitempty,min=0,max=100"`
 }
 
 // Validate Ensures valid data in the structure.

@@ -107,6 +107,16 @@ func TestSaveHeartbeat(t *testing.T) {
 	if beats, err := database.GetHeartbeats(variables.accounts[0].Identifier, ""); assert.NoError(t, err) && assert.Len(t, beats, 1) {
 		assert.Empty(t, beats[0].Heartbeat.Stopping)
 	}
+	t.Log("Testing a heartbeat with the current drawn and the battery percentage.")
+	sensed := strings.Replace(portal, `"temperature":61.3`, `"temperature":61.3,"current_ma":3820,"battery_percent":62`, 1)
+	assert.Equal(t, http.StatusOK, send(sensed, "Bearer "+variables.knownValues["write"]).Code)
+	if beats, err := database.GetHeartbeats(variables.accounts[0].Identifier, ""); assert.NoError(t, err) && assert.Len(t, beats, 1) &&
+		assert.NotNil(t, beats[0].Heartbeat.CurrentMa) && assert.NotNil(t, beats[0].Heartbeat.BatteryPercent) {
+		assert.Equal(t, 3820, *beats[0].Heartbeat.CurrentMa)
+		assert.Equal(t, 62, *beats[0].Heartbeat.BatteryPercent)
+	}
+	assert.Equal(t, http.StatusBadRequest, send(strings.Replace(sensed, `"battery_percent":62`, `"battery_percent":101`, 1), "Bearer "+variables.knownValues["write"]).Code)
+	assert.Equal(t, http.StatusBadRequest, send(strings.Replace(sensed, `"current_ma":3820`, `"current_ma":200000`, 1), "Bearer "+variables.knownValues["write"]).Code)
 	t.Log("Testing relay-style heartbeat (no battery fields) replaces the previous one.")
 	relay := `{"dev":"Relay","location":"Relay","now":1762300060000,"uptime":60,"hash":"Chronokeep Relay v0.1.0","upload_errors":0,"readers_connected":0,"readers_total":1,"reading":false,"chip_type":""}`
 	assert.Equal(t, http.StatusOK, send(relay, "Bearer "+variables.knownValues["write"]).Code)

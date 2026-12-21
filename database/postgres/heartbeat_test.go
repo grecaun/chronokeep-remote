@@ -210,3 +210,36 @@ func TestHeartbeatStopping(t *testing.T) {
 		t.Fatalf("Expected no stop reason, found %+v (%v)", beats, err)
 	}
 }
+
+func TestHeartbeatBattery(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("Error setting up test. %v", err)
+	}
+	defer finalize(t)
+	setupNotificationTests()
+	account, _ := db.AddAccount(accounts[0])
+	if _, err := db.AddKey(types.Key{AccountIdentifier: account.Identifier, Value: "temp-key-1", Type: "write", Name: "portal"}); err != nil {
+		t.Fatalf("Error adding key: %v", err)
+	}
+	current, percent := 3820, 62
+	if err := db.SaveHeartbeat("temp-key-1", types.Heartbeat{Device: "Portal", CurrentMa: &current, BatteryPercent: &percent}); err != nil {
+		t.Fatalf("Error saving heartbeat: %v", err)
+	}
+	beats, err := db.GetHeartbeats(account.Identifier, "portal")
+	if err != nil || len(beats) != 1 {
+		t.Fatalf("Expected one heartbeat, found %+v (%v)", beats, err)
+	}
+	hb := beats[0].Heartbeat
+	if hb.CurrentMa == nil || *hb.CurrentMa != 3820 || hb.BatteryPercent == nil || *hb.BatteryPercent != 62 {
+		t.Fatalf("Expected 3820 mA and 62%%, found %v and %v", hb.CurrentMa, hb.BatteryPercent)
+	}
+	// a portal without a current sensor, or one that's charging, leaves them out
+	if err := db.SaveHeartbeat("temp-key-1", types.Heartbeat{Device: "Portal"}); err != nil {
+		t.Fatalf("Error saving heartbeat: %v", err)
+	}
+	beats, err = db.GetHeartbeats(account.Identifier, "portal")
+	if err != nil || len(beats) != 1 || beats[0].Heartbeat.CurrentMa != nil || beats[0].Heartbeat.BatteryPercent != nil {
+		t.Fatalf("Expected no current or percentage, found %+v (%v)", beats, err)
+	}
+}

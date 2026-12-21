@@ -261,6 +261,8 @@ func (p *Postgres) createTables() error {
 				"heartbeat_chip_type VARCHAR(20) NOT NULL DEFAULT '', " +
 				"heartbeat_temperature DOUBLE PRECISION DEFAULT NULL, " +
 				"heartbeat_stopping VARCHAR(20) NOT NULL DEFAULT '', " +
+				"heartbeat_current_ma INT DEFAULT NULL, " +
+				"heartbeat_battery_percent INT DEFAULT NULL, " +
 				"heartbeat_received BIGINT NOT NULL DEFAULT 0, " +
 				"FOREIGN KEY (key_value) REFERENCES api_key(key_value), " +
 				"PRIMARY KEY (key_value)" +
@@ -451,6 +453,23 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 		for _, query := range []string{
 			"ALTER TABLE account ADD COLUMN account_auth_id BIGINT DEFAULT NULL;",
 			"CREATE UNIQUE INDEX IF NOT EXISTS account_auth_id_unique ON account(account_auth_id);",
+		} {
+			_, err := tx.Exec(
+				ctx,
+				query,
+			)
+			if err != nil {
+				tx.Rollback(ctx)
+				return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+			}
+		}
+	}
+	if oldVersion < 9 && newVersion >= 9 {
+		log.Debug("Updating to database version 9.")
+		// Portals with a current sensor send the current they draw and their battery percentage.
+		for _, query := range []string{
+			"ALTER TABLE heartbeat ADD COLUMN heartbeat_current_ma INT DEFAULT NULL;",
+			"ALTER TABLE heartbeat ADD COLUMN heartbeat_battery_percent INT DEFAULT NULL;",
 		} {
 			_, err := tx.Exec(
 				ctx,
