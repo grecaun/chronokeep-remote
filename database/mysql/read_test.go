@@ -21,7 +21,6 @@ package mysql
 import (
 	"chronokeep/remote/types"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -32,66 +31,7 @@ var (
 )
 
 func setupReadsTests() {
-	if len(accounts) < 1 {
-		accounts = []types.Account{
-			{
-				Name:  "John Smith",
-				Email: "j@test.com",
-				Type:  "admin",
-			},
-			{
-				Name:  "Rose MacDonald",
-				Email: "rose2004@test.com",
-				Type:  "paid",
-			},
-		}
-	}
-	if len(times) < 1 {
-		times = []time.Time{
-			time.Date(2000, 1, 1, 0, 0, 0, 0, time.Local),
-			time.Now().Add(time.Hour * 20).Truncate(time.Second),
-			time.Date(2016, 4, 1, 4, 11, 5, 0, time.Local),
-		}
-	}
-	if len(keys) < 1 {
-		keys = []types.Key{
-			{
-				AccountIdentifier: accounts[0].Identifier,
-				Value:             "030001-1ACSDD-K2389A-00123B",
-				Type:              "default",
-				Name:              "reader1",
-				ValidUntil:        &times[0],
-			},
-			{
-				AccountIdentifier: accounts[0].Identifier,
-				Value:             "030001-1ACSDD-K2389A-22123B",
-				Type:              "write",
-				Name:              "reader2",
-				ValidUntil:        &times[1],
-			},
-			{
-				AccountIdentifier: accounts[1].Identifier,
-				Value:             "030001-1ACSDD-KH789A-00123B",
-				Type:              "delete",
-				Name:              "reader3",
-				ValidUntil:        &times[2],
-			},
-			{
-				AccountIdentifier: accounts[1].Identifier,
-				Value:             "030001-1ACSCT-K2389A-22123B",
-				Type:              "write",
-				Name:              "reader4",
-				ValidUntil:        nil,
-			},
-			{
-				AccountIdentifier: accounts[0].Identifier,
-				Value:             "030001-1ACSDD-K2389A-00123B-55223A",
-				Type:              "default",
-				Name:              "reader1",
-				ValidUntil:        &times[0],
-			},
-		}
-	}
+	setupKeyTests()
 	if now < 1 {
 		now = 1123341123
 	}

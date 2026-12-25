@@ -25,23 +25,7 @@ import (
 )
 
 func setupMultiTests() {
-	accounts = []types.Account{
-		{
-			Name:  "John Smith",
-			Email: "j@test.com",
-			Type:  "admin",
-		},
-		{
-			Name:  "Rose MacDonald",
-			Email: "rose2004@test.com",
-			Type:  "paid",
-		},
-		{
-			Name:  "Tia Johnson",
-			Email: "tiatheway@test.com",
-			Type:  "free",
-		},
-	}
+	setupAccountTests()
 }
 
 func TestGetKeyAndAccount(t *testing.T) {
