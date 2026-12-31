@@ -19,6 +19,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package mysql
 
 import (
+	"errors"
+	"chronokeep/remote/database"
 	"chronokeep/remote/types"
 	"testing"
 	"time"
@@ -458,5 +460,41 @@ func TestNoDatabaseKey(t *testing.T) {
 	err = db.UpdateKey(types.Key{})
 	if err == nil {
 		t.Fatal("Expected error updating key.")
+	}
+}
+
+func TestKeyNameTaken(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	setupKeyTests()
+	account, err := db.AddAccount(accounts[0])
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	key := func(value, name string) types.Key {
+		return types.Key{AccountIdentifier: account.Identifier, Value: value, Name: name, Type: "write"}
+	}
+	for _, k := range []types.Key{key("taken-1", "Finish"), key("taken-2", "Start"), key("taken-3", "Deleted")} {
+		if _, err := db.AddKey(k); err != nil {
+			t.Fatalf("Error adding key: %v", err)
+		}
+	}
+	if err := db.DeleteKey(key("taken-3", "Deleted")); err != nil {
+		t.Fatalf("Error deleting key: %v", err)
+	}
+	for _, name := range []string{"Finish", "finish", "Deleted", "DELETED"} {
+		if _, err := db.AddKey(key("taken-new", name)); !errors.Is(err, database.ErrKeyNameTaken) {
+			t.Errorf("Adding a key named %v: expected the name to be taken, found %v", name, err)
+		}
+		if err := db.UpdateKey(key("taken-2", name)); !errors.Is(err, database.ErrKeyNameTaken) {
+			t.Errorf("Renaming a key to %v: expected the name to be taken, found %v", name, err)
+		}
+	}
+	// a key can change the case of its own name
+	if err := db.UpdateKey(key("taken-2", "START")); err != nil {
+		t.Errorf("Error changing the case of a key's name: %v", err)
 	}
 }

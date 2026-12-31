@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package handlers
 
 import (
+	db "chronokeep/remote/database"
 	"chronokeep/remote/types"
 	"errors"
 	"net/http"
@@ -109,6 +110,9 @@ func (h Handler) AddKey(c *echo.Context) error {
 		Type:              request.Key.Type,
 		ValidUntil:        request.Key.GetValidUntil(),
 	})
+	if errors.Is(err, db.ErrKeyNameTaken) {
+		return keyNameTaken(c, accountid, request.Key.Name)
+	}
 	if err != nil || key == nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Adding Key", err)
 	}
@@ -176,6 +180,9 @@ func (h Handler) UpdateKey(c *echo.Context) error {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("not an admin / ownership error"))
 	}
 	err = database.UpdateKey(request.Key.ToKey())
+	if errors.Is(err, db.ErrKeyNameTaken) {
+		return keyNameTaken(c, keyAccount.Identifier, request.Key.Name)
+	}
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Unable To Update Key", err)
 	}
@@ -189,4 +196,19 @@ func (h Handler) UpdateKey(c *echo.Context) error {
 	return c.JSON(http.StatusOK, types.ModifyKeyResponse{
 		Key: *key,
 	})
+}
+
+// keyNameTaken says that a key's name can't be used, and whether it's a deleted key that has it, since those aren't listed.
+func keyNameTaken(c *echo.Context, account int64, name string) error {
+	message := "That Name Was Used By A Deleted Key. Pick Another Name."
+	keys, err := database.GetAccountKeys(account)
+	if err != nil {
+		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Keys", err)
+	}
+	for _, key := range keys {
+		if strings.EqualFold(key.Name, strings.TrimSpace(name)) {
+			message = "Another Key Already Has That Name"
+		}
+	}
+	return getAPIError(c, http.StatusConflict, message, db.ErrKeyNameTaken)
 }

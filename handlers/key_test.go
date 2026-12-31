@@ -1439,3 +1439,55 @@ func TestKeysRefuseInvalidDates(t *testing.T) {
 		assert.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	}
 }
+
+func TestKeyNameTakenSaysWhy(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	owner := variables.accounts[0]
+	token, _, err := createTokens(owner.Email)
+	if err != nil {
+		t.Fatalf("Error creating test tokens: %v", err)
+	}
+	if err := setToken(owner, *token); err != nil {
+		t.Fatalf("Error updating test tokens: %v", err)
+	}
+	send := func(call echo.HandlerFunc, name, value string) *httptest.ResponseRecorder {
+		body, err := json.Marshal(types.AddKeyRequest{Key: types.RequestKey{Name: name, Value: value, Type: "write"}})
+		if err != nil {
+			t.Fatalf("Error encoding request body into json object: %v", err)
+		}
+		request := httptest.NewRequest(http.MethodPost, "/key", strings.NewReader(string(body)))
+		request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		request.Header.Set(echo.HeaderAuthorization, "Bearer "+*token)
+		response := httptest.NewRecorder()
+		assert.NoError(t, call(e.NewContext(request, response)))
+		return response
+	}
+	for _, name := range []string{"In Use", "Gone", "Other"} {
+		assert.Equal(t, http.StatusOK, send(h.AddKey, name, "").Code)
+	}
+	keys, err := database.GetAccountKeys(owner.Identifier)
+	if err != nil {
+		t.Fatalf("Error getting keys: %v", err)
+	}
+	other := ""
+	for _, key := range keys {
+		switch key.Name {
+		case "Gone":
+			assert.NoError(t, database.DeleteKey(key))
+		case "Other":
+			other = key.Value
+		}
+	}
+	for _, call := range []echo.HandlerFunc{h.AddKey, h.UpdateKey} {
+		response := send(call, " in use ", other)
+		assert.Equal(t, http.StatusConflict, response.Code)
+		assert.Contains(t, response.Body.String(), "Another Key Already Has That Name")
+		response = send(call, "gone", other)
+		assert.Equal(t, http.StatusConflict, response.Code)
+		assert.Contains(t, response.Body.String(), "Used By A Deleted Key")
+	}
+}

@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package database
 
 import (
+	"errors"
 	"time"
 
 	"chronokeep/remote/types"
@@ -34,6 +35,9 @@ const (
 	// It doesn't apply when a single reader is asked for by name.
 	HeartbeatMaxAge = time.Hour * 24
 )
+
+// ErrKeyNameTaken is returned when another key on the account has the name in any case. Deleted keys keep theirs.
+var ErrKeyNameTaken = errors.New("key name taken")
 
 type Database interface {
 	// Database Base Functions

@@ -19,11 +19,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package postgres
 
 import (
+	"chronokeep/remote/database"
 	"chronokeep/remote/types"
 	"context"
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (p *Postgres) GetAccountKeys(account int64) ([]types.Key, error) {
@@ -157,6 +160,9 @@ func (p *Postgres) AddKey(key types.Key) (*types.Key, error) {
 		key.Type,
 		key.ValidUntil,
 	)
+	if isDuplicate(err) {
+		return nil, database.ErrKeyNameTaken
+	}
 	if err != nil {
 		return nil, fmt.Errorf("unable to add key: %v", err)
 	}
@@ -208,6 +214,9 @@ func (p *Postgres) UpdateKey(key types.Key) error {
 		key.ValidUntil,
 		key.Value,
 	)
+	if isDuplicate(err) {
+		return database.ErrKeyNameTaken
+	}
 	if err != nil {
 		return fmt.Errorf("error updating key: %v", err)
 	}
@@ -217,3 +226,9 @@ func (p *Postgres) UpdateKey(key types.Key) error {
 	return nil
 }
 
+// isDuplicate is whether a key couldn't be saved because its name is taken. Values are random, so they never match.
+func isDuplicate(err error) bool {
+	const uniqueViolation = "23505"
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation
+}
