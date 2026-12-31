@@ -59,6 +59,10 @@ func (s *SQLite) GetNotification(account int64, reader_name string) (*types.Noti
 			return nil, fmt.Errorf("error getting notifications: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading notifications: %v", err)
+		}
 		return nil, nil
 	}
 	out.When = time.Unix(when, 0)

@@ -150,6 +150,35 @@ func TestRequestKeyValidUntil(t *testing.T) {
 	}
 }
 
+func TestRequestKeyReadsADateWithATime(t *testing.T) {
+	want := time.Date(2030, 1, 2, 15, 4, 5, 0, time.Local)
+	for _, s := range []string{"2030/01/02 15:04:05", "2030-01-02 15:04:05", " 2030/01/02 15:04:05 "} {
+		k := RequestKey{ValidUntil: s}
+		if assert.NotNil(t, k.GetValidUntil(), s) && assert.NotNil(t, k.ToKey().ValidUntil, s) {
+			assert.True(t, want.Equal(*k.GetValidUntil()), s)
+			assert.True(t, want.Equal(*k.ToKey().ValidUntil), s)
+		}
+	}
+}
+
+func TestRequestKeyHasInvalidDate(t *testing.T) {
+	for _, s := range []string{"", "  ", "2026/03/04", "2026-03-04T10:30:00Z"} {
+		assert.False(t, RequestKey{ValidUntil: s}.HasInvalidDate(), s)
+	}
+	for _, s := range []string{"Dec 31 2026", "2026-02-30", "never"} {
+		assert.True(t, RequestKey{ValidUntil: s}.HasInvalidDate(), s)
+	}
+}
+
+func TestReadValidateShortensReader(t *testing.T) {
+	read := Read{Identifier: "100", IdentType: "chip", Type: "reader", Reader: strings.Repeat("é", 75)}
+	assert.NoError(t, read.Validate(validator.New()))
+	assert.Equal(t, strings.Repeat("é", 50), read.Reader)
+	read.Reader = "Finish"
+	assert.NoError(t, read.Validate(validator.New()))
+	assert.Equal(t, "Finish", read.Reader)
+}
+
 func TestRequestKeyToKey(t *testing.T) {
 	k := RequestKey{Name: "  reader 1 \t", Value: "abc", Type: "delete"}.ToKey()
 	assert.Equal(t, "reader 1", k.Name, "name is trimmed")

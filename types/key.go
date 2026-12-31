@@ -37,6 +37,10 @@ var (
 		"01-02-2006",
 		"1-2-2006",
 	}
+	dateTimeFormats = [...]string{
+		"2006/01/02 15:04:05",
+		"2006-01-02 15:04:05",
+	}
 )
 
 // Key outline for data stored about an PI key
@@ -128,30 +132,31 @@ func (k RequestKey) ToKey() Key {
 	if out.Type == "default" {
 		out.Type = "read"
 	}
-	valid, err := time.Parse(time.RFC3339, k.ValidUntil)
-	if err == nil {
-		out.ValidUntil = &valid
-		return out
-	}
-	for _, val := range timeFormats {
-		valid, err = time.ParseInLocation(val, k.ValidUntil, time.Local)
-		if err == nil {
-			valid = valid.Add(time.Hour * 23).Add(time.Minute * 59).Add(time.Second * 59)
-			out.ValidUntil = &valid
-			return out
-		}
-	}
+	out.ValidUntil = k.GetValidUntil()
 	return out
+}
+
+// HasInvalidDate Reports whether ValidUntil was given but isn't a date we can read. The key would never expire.
+func (k RequestKey) HasInvalidDate() bool {
+	return len(strings.TrimSpace(k.ValidUntil)) > 0 && k.GetValidUntil() == nil
 }
 
 // GetValidUntil Returns a *time.Time value if the Request key has a valid time, or it returns nil.
 func (k RequestKey) GetValidUntil() *time.Time {
-	valid, err := time.Parse(time.RFC3339, k.ValidUntil)
+	text := strings.TrimSpace(k.ValidUntil)
+	valid, err := time.Parse(time.RFC3339, text)
 	if err == nil {
 		return &valid
 	}
+	for _, val := range dateTimeFormats {
+		valid, err = time.ParseInLocation(val, text, time.Local)
+		if err == nil {
+			return &valid
+		}
+	}
+	// a date without a time is good until the end of that day
 	for _, val := range timeFormats {
-		valid, err = time.ParseInLocation(val, k.ValidUntil, time.Local)
+		valid, err = time.ParseInLocation(val, text, time.Local)
 		if err == nil {
 			valid = valid.Add(time.Hour * 23).Add(time.Minute * 59).Add(time.Second * 59)
 			return &valid

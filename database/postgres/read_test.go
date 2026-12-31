@@ -471,3 +471,29 @@ func TestNoDatabaseRead(t *testing.T) {
 		t.Fatal("Expected error on delete reader reads.")
 	}
 }
+
+// Before, reads that couldn't be saved kept their connection, and enough of them stopped everything.
+func TestAddReadsGivesItsConnectionBack(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("Error setting up test. %v", err)
+	}
+	defer finalize(t)
+	setupNotificationTests()
+	account, err := db.AddAccount(accounts[0])
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	if _, err := db.AddKey(types.Key{AccountIdentifier: account.Identifier, Value: "leak-key", Type: "write", Name: "Finish"}); err != nil {
+		t.Fatalf("Error adding key: %v", err)
+	}
+	tooLong := []types.Read{{Identifier: "100", IdentType: "chip", Type: "reader", RSSI: "-50.123456789"}}
+	if _, err := db.AddReads("leak-key", tooLong); err == nil {
+		t.Error("Expected an error adding a read that doesn't fit.")
+	}
+	if taken := db.db.Stat().AcquiredConns(); taken != 0 {
+		// so clearing up after the test doesn't wait for it
+		db.db.Reset()
+		t.Errorf("Expected every connection back, %v still taken.", taken)
+	}
+}

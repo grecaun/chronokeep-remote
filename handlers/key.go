@@ -75,6 +75,9 @@ func (h Handler) AddKey(c *echo.Context) error {
 	if err := request.Key.Validate(h.validate); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Field(s)", err)
 	}
+	if request.Key.HasInvalidDate() {
+		return getAPIError(c, http.StatusBadRequest, "Invalid Valid Until Date", nil)
+	}
 	// Checking for admin or ownership.
 	if account.Type != "admin" && request.Email != nil && !strings.EqualFold(account.Email, *request.Email) {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("not admin / ownership error"))
@@ -156,6 +159,9 @@ func (h Handler) UpdateKey(c *echo.Context) error {
 	}
 	if err := request.Key.Validate(h.validate); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Field(s)", err)
+	}
+	if request.Key.HasInvalidDate() {
+		return getAPIError(c, http.StatusBadRequest, "Invalid Valid Until Date", nil)
 	}
 	// Get Account associated with this key
 	keyAccount, err := database.GetAccountByKey(request.Key.Value)

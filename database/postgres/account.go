@@ -84,6 +84,10 @@ func (p *Postgres) getAccountInternal(email, key *string, id, authID *int64) (*t
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading account: %v", err)
+		}
 		return nil, nil
 	}
 	return &outAccount, nil
@@ -139,6 +143,10 @@ func (p *Postgres) GetAccounts() ([]types.Account, error) {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 		outAccounts = append(outAccounts, account)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account: %v", err)
 	}
 	return outAccounts, nil
 }
@@ -281,6 +289,10 @@ func (p *Postgres) GetDeletedAccount(email string) (*types.Account, error) {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading account: %v", err)
+		}
 		return nil, nil
 	}
 	return &outAccount, nil

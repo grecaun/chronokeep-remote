@@ -70,6 +70,10 @@ func (p *Postgres) GetReads(account int64, reader_name string, from, to int64) (
 		}
 		outReads = append(outReads, read)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading reads: %v", err)
+	}
 	return outReads, nil
 }
 
@@ -84,6 +88,8 @@ func (p *Postgres) AddReads(key string, reads []types.Read) ([]types.Read, error
 	if err != nil {
 		return nil, fmt.Errorf("unable to begin transaction to add reads: %v", err)
 	}
+	// gives the connection back if anything fails, and does nothing once the reads are saved
+	defer tx.Rollback(ctx)
 	for _, read := range reads {
 		_, err := tx.Exec(
 			ctx,

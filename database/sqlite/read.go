@@ -70,6 +70,10 @@ func (s *SQLite) GetReads(account int64, reader_name string, from, to int64) ([]
 		}
 		outReads = append(outReads, read)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading reads: %v", err)
+	}
 	return outReads, nil
 }
 

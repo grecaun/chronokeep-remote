@@ -83,6 +83,10 @@ func (m *MySQL) getAccountInternal(email, key *string, id, authID *int64) (*type
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading account: %v", err)
+		}
 		return nil, nil
 	}
 	return &outAccount, nil
@@ -138,6 +142,10 @@ func (m *MySQL) GetAccounts() ([]types.Account, error) {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 		outAccounts = append(outAccounts, account)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account: %v", err)
 	}
 	return outAccounts, nil
 }
@@ -304,6 +312,10 @@ func (m *MySQL) GetDeletedAccount(email string) (*types.Account, error) {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading account: %v", err)
+		}
 		return nil, nil
 	}
 	return &outAccount, nil

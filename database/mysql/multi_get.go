@@ -67,5 +67,9 @@ func (m *MySQL) GetKeyAndAccount(key string) (*types.MultiKey, error) {
 		outVal.Key.AccountIdentifier = outVal.Account.Identifier
 		return &outVal, nil
 	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account and key: %v", err)
+	}
 	return nil, nil
 }

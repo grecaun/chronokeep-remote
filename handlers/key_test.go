@@ -1403,3 +1403,39 @@ func TestDeleteKey(t *testing.T) {
 		assert.Equal(t, http.StatusUnauthorized, response.Code)
 	}
 }
+
+// A date that can't be read is refused, since the key would never expire.
+func TestKeysRefuseInvalidDates(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	token, _, err := createTokens(variables.accounts[0].Email)
+	if err != nil {
+		t.Fatalf("Error creating test tokens: %v", err)
+	}
+	if err := setToken(variables.accounts[0], *token); err != nil {
+		t.Fatalf("Error updating test tokens: %v", err)
+	}
+	send := func(call echo.HandlerFunc, key types.RequestKey) *httptest.ResponseRecorder {
+		body, err := json.Marshal(types.AddKeyRequest{Key: key})
+		if err != nil {
+			t.Fatalf("Error encoding request body into json object: %v", err)
+		}
+		request := httptest.NewRequest(http.MethodPost, "/key", strings.NewReader(string(body)))
+		request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		request.Header.Set(echo.HeaderAuthorization, "Bearer "+*token)
+		response := httptest.NewRecorder()
+		assert.NoError(t, call(e.NewContext(request, response)))
+		return response
+	}
+	existing := variables.knownValues["write"]
+	for _, call := range []echo.HandlerFunc{h.AddKey, h.UpdateKey} {
+		response := send(call, types.RequestKey{Name: "dated", Value: existing, Type: "write", ValidUntil: "Dec 31 2030"})
+		assert.Equal(t, http.StatusBadRequest, response.Code)
+		assert.Contains(t, response.Body.String(), "Invalid Valid Until Date")
+		response = send(call, types.RequestKey{Name: "dated " + time.Now().String(), Value: existing, Type: "write", ValidUntil: "12/31/2030"})
+		assert.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	}
+}

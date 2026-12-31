@@ -57,6 +57,10 @@ func (p *Postgres) GetAccountKeys(account int64) ([]types.Key, error) {
 		}
 		outKeys = append(outKeys, key)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading key: %v", err)
+	}
 	return outKeys, nil
 }
 
@@ -92,6 +96,10 @@ func (p *Postgres) GetAccountKeysByKey(key string) ([]types.Key, error) {
 		}
 		outKeys = append(outKeys, key)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading key: %v", err)
+	}
 	return outKeys, nil
 }
 
@@ -124,6 +132,10 @@ func (p *Postgres) GetKey(key string) (*types.Key, error) {
 			return nil, fmt.Errorf("error getting key: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading key: %v", err)
+		}
 		return nil, nil
 	}
 	return &outKey, nil

@@ -40,10 +40,16 @@ type Read struct {
 	RSSI         string `json:"rssi"`
 }
 
-// Validate Ensures valid data in the struct
+// maxReaderLength is the longest reader name the database holds.
+const maxReaderLength = 50
+
+// Validate Ensures valid data in the struct. A reader name too long to save is shortened, so the read isn't lost.
 func (r *Read) Validate(validate *validator.Validate) error {
 	r.IdentType = strings.ToLower(r.IdentType)
 	r.Type = strings.ToLower(r.Type)
+	if name := []rune(r.Reader); len(name) > maxReaderLength {
+		r.Reader = string(name[:maxReaderLength])
+	}
 	if r.IdentType != "chip" && r.IdentType != "bib" {
 		return errors.New("invalid identifier type (bib/chip)")
 	}
